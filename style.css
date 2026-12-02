@@ -342,20 +342,21 @@ body.show-touch-controls .touch-ui {
   color: #c8fff2;
 }
 
-/* Shadow Dash — Top Right above Claw */
+/* Swift Dash / Shadow Dash — Top Right above Claw */
 .hk-btn-dash {
   position: absolute;
   right: 8px;
   top: 8px;
-  width: 64px;
-  height: 64px;
-  border-color: rgba(208, 142, 255, 0.7);
-  color: #edd4ff;
+  width: 66px;
+  height: 66px;
+  border-color: rgba(165, 220, 255, 0.78);
+  color: #e6f4ff;
 }
 
-.hk-btn-dash.is-locked {
-  opacity: 0.34;
-  border-style: dashed;
+.hk-btn-dash.is-upgraded {
+  border-color: rgba(218, 148, 255, 0.9);
+  color: #f3dcff;
+  box-shadow: 0 0 18px rgba(195, 115, 255, 0.42), inset 0 0 12px rgba(215, 150, 255, 0.2);
 }
 
 /* Soul Vessel (Hold = Purr Heal, Tap = Shade Panther / Dive) — Upper Left */

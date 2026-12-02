@@ -92,7 +92,10 @@ class HollowPawGame {
         this.player.hp = data.maxHp;
       }
       if (data.lunarShards !== undefined) this.player.lunarShards = data.lunarShards;
-      if (data.abilities) Object.assign(this.player.abilities, data.abilities);
+      if (data.abilities) {
+        Object.assign(this.player.abilities, data.abilities);
+        this.player.abilities.dash = true;
+      }
       if (Array.isArray(data.unlockedCharms)) {
         this.player.unlockedCharms = new Set(data.unlockedCharms);
       }

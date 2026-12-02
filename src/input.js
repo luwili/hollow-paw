@@ -1,4 +1,6 @@
-// Unified keyboard, mouse, gamepad, and multi-touch Hollow Knight input manager
+// Unified keyboard, mouse, gamepad, and dynamic multi-touch Hollow Knight input manager
+// Upgraded with Dynamic Floating-Origin Joystick + Arcade Thumb-Roll across right-hand buttons!
+
 export class InputManager {
   constructor(canvas) {
     this.canvas = canvas;
@@ -9,11 +11,13 @@ export class InputManager {
     this.mouseDown = new Set();
     this.mouseJustPressed = new Set();
 
-    // Touch state (supports simultaneous multi-touch: D-Pad thumb + multiple right-hand buttons!)
+    // Dynamic Touch State
     this.touchState = {
       enabled: false,
-      mode: 'auto', // 'auto', 'on', 'off'
+      mode: 'auto',
       dpadPointerId: null,
+      originX: 0,
+      originY: 0,
       axisX: 0,
       axisY: 0,
       jumpHeld: false,
@@ -21,10 +25,11 @@ export class InputManager {
       pogoForceDownTimer: 0,
     };
 
-    // Virtual button one-shot triggers
+    // Map of active right-hand pointerId -> currently hovered/pressed button id (enables smooth thumb-rolling!)
+    this.activeActionPointers = new Map();
+
     this.virtualJustPressed = new Set();
 
-    // Action buffer timers (seconds)
     this.buffers = {
       jump: 0,
       attack: 0,
@@ -47,7 +52,7 @@ export class InputManager {
     this._setupTouchControls();
   }
 
-  _haptic(ms = 12) {
+  _haptic(ms = 9) {
     try {
       if (navigator.vibrate) navigator.vibrate(ms);
     } catch (_) {}
@@ -100,6 +105,7 @@ export class InputManager {
       this.touchState.jumpHeld = false;
       this.touchState.focusHeld = false;
       this.touchState.dpadPointerId = null;
+      this.activeActionPointers.clear();
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -112,8 +118,8 @@ export class InputManager {
       this.anyInteraction = true;
       if (!this.mouseDown.has(e.button)) {
         this.mouseJustPressed.add(e.button);
-        if (e.button === 0) this.buffers.attack = 0.14;
-        if (e.button === 2) this.buffers.dash = 0.14;
+        if (e.button === 0) this.buffers.attack = 0.15;
+        if (e.button === 2) this.buffers.dash = 0.15;
       }
       this.mouseDown.add(e.button);
     });
@@ -128,7 +134,6 @@ export class InputManager {
   _setupTouchControls() {
     if (typeof document === 'undefined' || !document.getElementById) return;
 
-    // Auto-show touch controls on coarse pointer (phones/tablets) or narrow viewports
     const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const isTouchCapable = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     if (isCoarse || (isTouchCapable && window.innerWidth <= 1180)) {
@@ -140,39 +145,71 @@ export class InputManager {
       this.anyInteraction = true;
     }, { passive: true });
 
-    // 1. Left Runic Compass Virtual D-Pad / Analog Pad
+    // 1. Dynamic Floating-Origin Runic Joystick!
+    // Wherever your thumb touches down on the pad becomes the responsive anchor (clamped gently near center),
+    // and if you drag far left then reverse slightly right, the anchor follows your thumb so reversing direction is INSTANT!
     const dpad = document.getElementById('touch-dpad');
     const knob = document.getElementById('dpad-knob');
 
     if (dpad && knob) {
-      const updateDpadFromPoint = (clientX, clientY) => {
+      const updateDpadFromPoint = (clientX, clientY, isInitialTouch = false) => {
         const rect = dpad.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const dx = clientX - cx;
-        const dy = clientY - cy;
-        const maxR = rect.width * 0.36;
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        if (isInitialTouch) {
+          // Anchor near initial touch so micro-flicks respond immediately, unless user tapped the outer rim intentionally!
+          const tapDistFromCenter = Math.hypot(clientX - centerX, clientY - centerY);
+          if (tapDistFromCenter > rect.width * 0.24) {
+            // Tapped straight onto an outer arrow — respond immediately in that direction!
+            this.touchState.originX = centerX;
+            this.touchState.originY = centerY;
+          } else {
+            this.touchState.originX = clientX;
+            this.touchState.originY = clientY;
+          }
+        } else {
+          // Dynamic leashing: pull origin along behind thumb if thumb stretches beyond maxR so reversing direction takes < 8px!
+          const leashR = rect.width * 0.32;
+          const curDx = clientX - this.touchState.originX;
+          const curDy = clientY - this.touchState.originY;
+          const curDist = Math.hypot(curDx, curDy);
+          if (curDist > leashR) {
+            this.touchState.originX = clientX - (curDx / curDist) * leashR;
+            this.touchState.originY = clientY - (curDy / curDist) * leashR;
+          }
+        }
+
+        const dx = clientX - this.touchState.originX;
+        const dy = clientY - this.touchState.originY;
         const dist = Math.hypot(dx, dy);
 
-        const clampedDist = Math.min(maxR, dist);
-        const ang = Math.atan2(dy, dx);
-        const kx = dist > 2 ? Math.cos(ang) * clampedDist : 0;
-        const ky = dist > 2 ? Math.sin(ang) * clampedDist : 0;
+        // Visual knob relative to dpad center
+        const visDx = clientX - centerX;
+        const visDy = clientY - centerY;
+        const visDist = Math.hypot(visDx, visDy);
+        const maxVisR = rect.width * 0.38;
+        const visAng = Math.atan2(visDy, visDx);
+        const clampedVis = Math.min(maxVisR, visDist);
+        const kx = visDist > 1 ? Math.cos(visAng) * clampedVis : 0;
+        const ky = visDist > 1 ? Math.sin(visAng) * clampedVis : 0;
         knob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
 
-        // Deadzone of 14px for clean intentional directional input
-        const deadzone = 14;
+        // Ultra-snappy 6.5px deadzone!
+        const deadzone = 6.5;
         let ax = 0;
         let ay = 0;
         if (dist > deadzone) {
           const normX = dx / dist;
           const normY = dy / dist;
-          if (Math.abs(normX) > 0.36) ax = Math.sign(normX);
-          if (Math.abs(normY) > 0.42) ay = Math.sign(normY);
+          if (Math.abs(normX) > 0.32) ax = Math.sign(normX);
+          if (Math.abs(normY) > 0.4) ay = Math.sign(normY);
         }
 
+        const changed = ax !== this.touchState.axisX || ay !== this.touchState.axisY;
         this.touchState.axisX = ax;
         this.touchState.axisY = ay;
+        if (changed && (ax !== 0 || ay !== 0)) this._haptic(5);
 
         dpad.classList.toggle('dir-left', ax < 0);
         dpad.classList.toggle('dir-right', ax > 0);
@@ -193,14 +230,14 @@ export class InputManager {
         this.anyInteraction = true;
         this.touchState.dpadPointerId = e.pointerId;
         try { dpad.setPointerCapture(e.pointerId); } catch (_) {}
-        updateDpadFromPoint(e.clientX, e.clientY);
+        updateDpadFromPoint(e.clientX, e.clientY, true);
         this._haptic(8);
       });
 
       dpad.addEventListener('pointermove', (e) => {
         if (e.pointerId !== this.touchState.dpadPointerId) return;
         e.preventDefault();
-        updateDpadFromPoint(e.clientX, e.clientY);
+        updateDpadFromPoint(e.clientX, e.clientY, false);
       });
 
       dpad.addEventListener('pointerup', (e) => {
@@ -211,87 +248,117 @@ export class InputManager {
       });
     }
 
-    // 2. Helper to bind multi-touch action buttons with zero 300ms click delay!
-    const bindHoldButton = (id, onDown, onUp) => {
-      const el = document.getElementById(id);
-      if (!el) return null;
-      const activePointers = new Set();
+    // 2. Right-Hand Action Buttons with Multi-Touch + Arcade Thumb-Roll!
+    const buttonConfigs = {
+      'btn-jump': {
+        onDown: () => {
+          this.touchState.jumpHeld = true;
+          this.buffers.jump = 0.15;
+          this.virtualJustPressed.add('Space');
+        },
+        onUp: () => {
+          this.touchState.jumpHeld = false;
+        },
+      },
+      'btn-attack': {
+        onDown: () => {
+          this.buffers.attack = 0.15;
+          this.virtualJustPressed.add('KeyX');
+        },
+      },
+      'btn-pogo': {
+        onDown: () => {
+          this.touchState.pogoForceDownTimer = 0.16;
+          this.buffers.attack = 0.15;
+        },
+      },
+      'btn-dash': {
+        onDown: () => {
+          this.buffers.dash = 0.16;
+          this.virtualJustPressed.add('KeyC');
+        },
+      },
+      'btn-soul': {
+        onDown: () => {
+          this.touchState.focusHeld = true;
+        },
+        onUp: () => {
+          this.touchState.focusHeld = false;
+        },
+      },
+      'btn-interact': {
+        onDown: () => {
+          this.buffers.interact = 0.16;
+          this.virtualJustPressed.add('Interact');
+        },
+      },
+    };
+
+    const countPointersOnBtn = (btnId) => {
+      let c = 0;
+      for (const id of this.activeActionPointers.values()) {
+        if (id === btnId) c++;
+      }
+      return c;
+    };
+
+    const activateBtnForPointer = (pointerId, btnId) => {
+      const prevBtnId = this.activeActionPointers.get(pointerId);
+      if (prevBtnId === btnId) return;
+
+      if (prevBtnId) {
+        this.activeActionPointers.delete(pointerId);
+        if (countPointersOnBtn(prevBtnId) === 0) {
+          const prevEl = document.getElementById(prevBtnId);
+          if (prevEl) prevEl.classList.remove('is-pressed');
+          buttonConfigs[prevBtnId]?.onUp?.();
+        }
+      }
+
+      if (btnId && buttonConfigs[btnId]) {
+        const wasZero = countPointersOnBtn(btnId) === 0;
+        this.activeActionPointers.set(pointerId, btnId);
+        const el = document.getElementById(btnId);
+        if (el) el.classList.add('is-pressed');
+        if (wasZero) {
+          this._haptic(9);
+          buttonConfigs[btnId].onDown();
+        }
+      }
+    };
+
+    Object.keys(buttonConfigs).forEach((btnId) => {
+      const el = document.getElementById(btnId);
+      if (!el) return;
 
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
         this.anyInteraction = true;
-        try { el.setPointerCapture(e.pointerId); } catch (_) {}
-        const wasEmpty = activePointers.size === 0;
-        activePointers.add(e.pointerId);
-        el.classList.add('is-pressed');
-        if (wasEmpty) {
-          this._haptic(10);
-          onDown();
+        activateBtnForPointer(e.pointerId, btnId);
+      });
+    });
+
+    // Global pointermove & pointerup for smooth thumb-rolling between Jump / Claw / Pogo / Dash!
+    if (window.addEventListener) {
+      window.addEventListener('pointermove', (e) => {
+        if (!this.activeActionPointers.has(e.pointerId)) return;
+        if (!document.elementFromPoint) return;
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
+        const btnEl = hit && hit.closest ? hit.closest('.hk-btn') : null;
+        if (btnEl && buttonConfigs[btnEl.id]) {
+          activateBtnForPointer(e.pointerId, btnEl.id);
         }
       });
 
-      const release = (e) => {
-        if (!activePointers.has(e.pointerId)) return;
-        activePointers.delete(e.pointerId);
-        if (activePointers.size === 0) {
-          el.classList.remove('is-pressed');
-          if (onUp) onUp();
+      const releaseActionPointer = (e) => {
+        if (this.activeActionPointers.has(e.pointerId)) {
+          activateBtnForPointer(e.pointerId, null);
         }
       };
-
-      el.addEventListener('pointerup', release);
-      el.addEventListener('pointercancel', release);
-      return el;
-    };
-
-    // Jump (Hold for higher jump!)
-    bindHoldButton(
-      'btn-jump',
-      () => {
-        this.touchState.jumpHeld = true;
-        this.buffers.jump = 0.14;
-        this.virtualJustPressed.add('Space');
-      },
-      () => {
-        this.touchState.jumpHeld = false;
-      }
-    );
-
-    // Primary Claw Slash
-    bindHoldButton('btn-attack', () => {
-      this.buffers.attack = 0.14;
-      this.virtualJustPressed.add('KeyX');
-    });
-
-    // Dedicated Quick-Pogo (Down + Claw Slash in one thumb tap!)
-    bindHoldButton('btn-pogo', () => {
-      this.touchState.pogoForceDownTimer = 0.14;
-      this.buffers.attack = 0.14;
-    });
-
-    // Shadow Dash
-    bindHoldButton('btn-dash', () => {
-      this.buffers.dash = 0.15;
-      this.virtualJustPressed.add('KeyC');
-    });
-
-    // Soul / Purr Heal (Hold) / Shade Spell or Dive (Tap)
-    bindHoldButton(
-      'btn-soul',
-      () => {
-        this.touchState.focusHeld = true;
-      },
-      () => {
-        this.touchState.focusHeld = false;
-      }
-    );
-
-    // Contextual Interact (Bench / Altar / Charm)
-    bindHoldButton('btn-interact', () => {
-      this.buffers.interact = 0.16;
-      this.virtualJustPressed.add('Interact');
-    });
+      window.addEventListener('pointerup', releaseActionPointer);
+      window.addEventListener('pointercancel', releaseActionPointer);
+    }
 
     // 3. Top Gothic Utility Bar Buttons
     const bindUtil = (id, handler) => {
@@ -328,14 +395,16 @@ export class InputManager {
     } catch (_) {}
   }
 
-  // Sync live game state onto stylized DOM touch buttons (Dash unlock, Soul glow, Interact availability!)
-  syncTouchHUD( canInteract, hasDash, soulReady, isMuted ) {
+  syncTouchHUD(canInteract, hasShadeCloakUpgrade, soulReady, isMuted) {
     if (typeof document === 'undefined' || !document.getElementById) return;
     const btnInteract = document.getElementById('btn-interact');
     if (btnInteract) btnInteract.classList.toggle('is-available', !!canInteract);
 
     const btnDash = document.getElementById('btn-dash');
-    if (btnDash) btnDash.classList.toggle('is-locked', !hasDash);
+    if (btnDash) {
+      btnDash.classList.remove('is-locked');
+      btnDash.classList.toggle('is-upgraded', !!hasShadeCloakUpgrade);
+    }
 
     const btnSoul = document.getElementById('btn-soul');
     if (btnSoul) btnSoul.classList.toggle('soul-ready', !!soulReady);
@@ -346,13 +415,13 @@ export class InputManager {
 
   _triggerBuffersForCode(code) {
     if (['KeyZ', 'Space', 'KeyK'].includes(code)) {
-      this.buffers.jump = 0.13;
+      this.buffers.jump = 0.14;
     }
     if (['KeyX', 'KeyJ'].includes(code)) {
-      this.buffers.attack = 0.13;
+      this.buffers.attack = 0.14;
     }
     if (['KeyC', 'KeyL', 'ShiftLeft', 'ShiftRight'].includes(code)) {
-      this.buffers.dash = 0.14;
+      this.buffers.dash = 0.15;
     }
     if (['KeyF', 'KeyQ'].includes(code)) {
       this.buffers.spell = 0.15;
@@ -392,15 +461,15 @@ export class InputManager {
     const spell = !!(gp.buttons[3]?.pressed || gp.buttons[4]?.pressed);
 
     if (jump && !this.prevGamepadState.jump) {
-      this.buffers.jump = 0.13;
+      this.buffers.jump = 0.14;
       this.anyInteraction = true;
     }
     if (attack && !this.prevGamepadState.attack) {
-      this.buffers.attack = 0.13;
+      this.buffers.attack = 0.14;
       this.anyInteraction = true;
     }
     if (dash && !this.prevGamepadState.dash) {
-      this.buffers.dash = 0.14;
+      this.buffers.dash = 0.15;
     }
     if (spell && !this.prevGamepadState.spell) {
       this.buffers.spell = 0.15;
@@ -418,8 +487,8 @@ export class InputManager {
     if (!gp) return { x: 0, y: 0, buttons: [] };
     let x = gp.axes[0] || 0;
     let y = gp.axes[1] || 0;
-    if (Math.abs(x) < 0.25) x = 0;
-    if (Math.abs(y) < 0.25) y = 0;
+    if (Math.abs(x) < 0.22) x = 0;
+    if (Math.abs(y) < 0.22) y = 0;
     if (gp.buttons[14]?.pressed) x = -1;
     if (gp.buttons[15]?.pressed) x = 1;
     if (gp.buttons[12]?.pressed) y = -1;

@@ -231,8 +231,8 @@ export class VFXManager {
   }
 
   updateCamera(dt, player, room, viewW, viewH) {
-    const lookAheadX = player.facing * 68;
-    const lookAheadY = player.vy > 260 ? 50 : -24;
+    const lookAheadX = player.facing * 78 + player.vx * 0.08;
+    const lookAheadY = player.vy > 280 ? 54 : -22;
 
     const desiredX = player.x + lookAheadX - viewW / 2;
     const desiredY = player.y + lookAheadY - viewH / 2;
@@ -244,7 +244,7 @@ export class VFXManager {
       ? (room.height - viewH) / 2
       : Math.max(0, Math.min(room.height - viewH, desiredY));
 
-    const smooth = 1 - Math.exp(-7.5 * dt);
+    const smooth = 1 - Math.exp(-11.5 * dt);
     this.camera.x += (clampedX - this.camera.x) * smooth;
     this.camera.y += (clampedY - this.camera.y) * smooth;
 

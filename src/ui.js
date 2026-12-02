@@ -184,7 +184,9 @@ export class UIManager {
       badgeX += 110;
     }
     if (player.abilities.shadowDash) {
-      this._drawAbilityBadge(ctx, badgeX, 90, 'Теневой Рывок', '#d88cff');
+      this._drawAbilityBadge(ctx, badgeX, 90, 'Покров Тени', '#d88cff');
+    } else {
+      this._drawAbilityBadge(ctx, badgeX, 90, 'Рывок Ветра', '#9ed8ff');
     }
 
     // 4. Boss Health Bar

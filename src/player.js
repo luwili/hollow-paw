@@ -1,9 +1,7 @@
-// Black Void Cat protagonist:
-// - Crisp Hollow Knight physics, Coyote time & Jump buffering
-// - 4-way Claw Combo + Pogo bounce + Blade Parry Clash!
-// - Collar Charms (Серебряный Коготь, Лунный Бубенчик, Янтарный Клубок, Острая Тень)
-// - Purr Focus healing, Shade Panther projectile, AND Void Meteor Dive (↓ + Soul in mid-air!)
-// - Verlet physics tail & pale scarf + luminous afterimages!
+// Black Void Cat protagonist — V3 Ultra-Dynamic Controls & Agile Physics:
+// - Swift Dash UNLOCKED FROM SECOND 0 (with Dash-Jump momentum boost & animation canceling!)
+// - Shade Cloak upgrade in Void Sanctum adds Shadow Gate phasing + full Void invulnerability!
+// - Instant turn-snap acceleration, Apex Hang-Time aerial control, fast 3-hit Claw Combo + Pogo + Parry!
 
 import { CHARM_DEFS } from './world.js';
 
@@ -26,11 +24,11 @@ export class VoidCatPlayer {
     this.lunarShards = 0;
 
     this.abilities = {
-      wallClaw: false,
-      shadowDash: false,
+      dash: true,       // Swift Feline Dash unlocked immediately from the start!
+      wallClaw: false,  // Unlocked at Claw Shrine
+      shadowDash: false // Upgraded Shade Cloak in Void Sanctum (phases through Shadow Gates!)
     };
 
-    // Collar Charms System! Starts with 'long_claw' unlocked & equipped; max 2 notches (3 when maxHp >= 7!)
     this.unlockedCharms = new Set(['long_claw']);
     this.equippedCharms = new Set(['long_claw']);
 
@@ -40,15 +38,18 @@ export class VoidCatPlayer {
     this.wallSlideDir = 0;
     this.wallJumpLockTimer = 0;
 
-    // Dash state
+    // Dash & Dash-Jump momentum state
     this.dashTimer = 0;
     this.dashCooldown = 0;
     this.canAirDash = true;
-    this.isShadowDashing = false;
+    this.isDashing = false;
+    this.isShadowDashing = false; // True when dashing WITH Shade Cloak upgrade (phases through Shadow Gates)
     this.dashDir = 1;
+    this.dashJumpGraceTimer = 0;
+    this.dashMomentumTimer = 0;
     this.dashHitIds = new Set();
 
-    // Void Meteor Dive spell state (Desolate Dive equivalent!)
+    // Void Meteor Dive spell state
     this.isDiving = false;
     this.diveWindupTimer = 0;
 
@@ -70,14 +71,11 @@ export class VoidCatPlayer {
     this.focusKeyHoldTime = 0;
     this.restingOnBench = false;
 
-    // Active Shade Panther projectiles
     this.projectiles = [];
 
-    // Respawn & Shade Ghost
     this.respawnPoint = { roomId: 'rooftop', x: 310, y: 740 };
     this.shadeGhost = null;
 
-    // Procedural animation & Verlet chains
     this.animTime = 0;
     this.stepTimer = 0;
     this.squashX = 1;
@@ -107,7 +105,6 @@ export class VoidCatPlayer {
       this.equippedCharms.add(id);
       return true;
     }
-    // Replace oldest equipped charm smoothly if full
     const first = this.equippedCharms.values().next().value;
     if (first) this.equippedCharms.delete(first);
     this.equippedCharms.add(id);
@@ -119,6 +116,10 @@ export class VoidCatPlayer {
     this.y = y;
     this.vx = 0;
     this.vy = 0;
+    this.isDashing = false;
+    this.isShadowDashing = false;
+    this.dashTimer = 0;
+    this.dashMomentumTimer = 0;
     this.isDiving = false;
     this.lastSafePos = { x, y };
     for (let i = 0; i < this.tailNodes.length; i++) {
@@ -145,11 +146,57 @@ export class VoidCatPlayer {
     };
   }
 
+  _triggerDash(moveDir, audio, vfx) {
+    this._stopFocus(audio, false);
+    const sharp = this.hasCharm('sharp_shadow');
+    const hasShade = this.abilities.shadowDash;
+
+    this.dashDir = moveDir !== 0 ? moveDir : this.facing;
+    this.facing = this.dashDir;
+    const dashSpeed = sharp ? 930 : hasShade ? 865 : 835;
+    this.vx = this.dashDir * dashSpeed;
+    this.vy = 0;
+    this.dashTimer = sharp ? 0.185 : 0.165;
+    this.dashCooldown = 0.31; // Snappy agile dash cadence!
+    this.isDashing = true;
+    this.isShadowDashing = hasShade;
+    this.recoilTimer = 0; // Dash cancels knockback recoil immediately!
+    this.dashJumpGraceTimer = 0.09;
+    this.dashHitIds.clear();
+
+    // Shade Cloak gives full 0.26s Void invulnerability; starting Swift Dash gives 0.14s nimble dodge i-frames!
+    this.invulnTimer = Math.max(this.invulnTimer, hasShade ? 0.26 : 0.14);
+    if (!this.onGround) this.canAirDash = false;
+
+    this.squashX = 1.48;
+    this.squashY = 0.64;
+
+    audio.playShadowDash();
+    if (hasShade) {
+      vfx.spawnVoidTrail(this.x, this.y - 18, 12);
+      vfx.spawnShockwave(this.x, this.y - 18, sharp ? 68 : 54, sharp ? '#e599ff' : '#c98cff', 0.2);
+    } else {
+      vfx.spawnBurst(this.x - this.dashDir * 12, this.y - 18, {
+        count: 10,
+        color: '#bfe8ff',
+        speedMin: 60,
+        speedMax: 210,
+        gravity: 40,
+        sizeMin: 2,
+        sizeMax: 4.5,
+        lifeMin: 0.14,
+        lifeMax: 0.28,
+        shape: 'spark',
+      });
+      vfx.spawnShockwave(this.x, this.y - 18, 46, '#bfe8ff', 0.16);
+    }
+  }
+
   update(dt, input, world, audio, vfx, enemies, boss) {
     this.animTime += dt;
 
-    this.squashX += (1 - this.squashX) * Math.min(1, dt * 16);
-    this.squashY += (1 - this.squashY) * Math.min(1, dt * 16);
+    this.squashX += (1 - this.squashX) * Math.min(1, dt * 18);
+    this.squashY += (1 - this.squashY) * Math.min(1, dt * 18);
 
     this.blinkTimer -= dt;
     if (this.blinkTimer < -0.11) {
@@ -160,6 +207,8 @@ export class VoidCatPlayer {
     if (this.dashCooldown > 0) this.dashCooldown = Math.max(0, this.dashCooldown - dt);
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     if (this.wallJumpLockTimer > 0) this.wallJumpLockTimer = Math.max(0, this.wallJumpLockTimer - dt);
+    if (this.dashJumpGraceTimer > 0) this.dashJumpGraceTimer = Math.max(0, this.dashJumpGraceTimer - dt);
+    if (this.dashMomentumTimer > 0) this.dashMomentumTimer = Math.max(0, this.dashMomentumTimer - dt);
 
     // Resting curled up on a warm bench
     if (this.restingOnBench) {
@@ -170,7 +219,7 @@ export class VoidCatPlayer {
         input.consumeBuffer('attack')
       ) {
         this.restingOnBench = false;
-        this.vy = -160;
+        this.vy = -180;
         audio.playMeow('cute');
       } else {
         this.vx = 0;
@@ -181,7 +230,7 @@ export class VoidCatPlayer {
       }
     }
 
-    // Active Void Meteor Dive spell!
+    // Active Void Meteor Dive spell
     if (this.isDiving) {
       this._updateVoidDive(dt, world, audio, vfx, enemies, boss);
       this._updateVerlet(dt);
@@ -193,35 +242,78 @@ export class VoidCatPlayer {
     if (this.hurtStunTimer > 0) {
       this.hurtStunTimer -= dt;
       this._stopFocus(audio, false);
-      this.vy += 1500 * dt;
+      this.vy += 1550 * dt;
       this._moveAndCollide(dt, world, audio, vfx);
       this._updateVerlet(dt);
       this._updateProjectiles(dt, world, audio, vfx, enemies, boss);
       return;
     }
 
-    // Active Shadow Dash state (+ Sharp Shadow charm slash!)
+    const moveDir = input.axisX;
+
+    // Active Swift Dash / Shadow Dash state (with Dash-Jump & Dash-Attack Cancels!)
     if (this.dashTimer > 0) {
       this.dashTimer -= dt;
+      this.dashJumpGraceTimer = 0.09;
       const sharp = this.hasCharm('sharp_shadow');
-      this.vx = this.dashDir * (sharp ? 850 : 760);
+      const hasShade = this.abilities.shadowDash;
+      const dashSpeed = sharp ? 930 : hasShade ? 865 : 835;
+
+      this.vx = this.dashDir * dashSpeed;
       this.vy = 0;
-      vfx.spawnVoidTrail(this.x, this.y - this.h * 0.5, 2);
+
+      if (hasShade) {
+        vfx.spawnVoidTrail(this.x, this.y - this.h * 0.5, 2);
+      }
 
       this.afterimageTimer -= dt;
       if (this.afterimageTimer <= 0) {
-        this.afterimageTimer = 0.032;
-        vfx.spawnAfterimage(this.x, this.y, this.facing, sharp ? '#d88cff' : '#7eb8ff');
+        this.afterimageTimer = 0.028;
+        const ghostColor = sharp ? '#e599ff' : hasShade ? '#b88cff' : '#8ed8ff';
+        vfx.spawnAfterimage(this.x, this.y, this.facing, ghostColor);
       }
 
       if (sharp) {
         this._checkSharpShadowHits(audio, vfx, enemies, boss);
       }
 
-      if (this.dashTimer <= 0) {
+      // Dynamic Dash-Jump Cancel! Pressing Jump while dashing on ground launches a high-speed Sprint Leap!
+      if ((this.onGround || this.coyoteTimer > 0) && input.consumeBuffer('jump')) {
+        this.dashTimer = 0;
+        this.isDashing = false;
         this.isShadowDashing = false;
-        this.vx = this.dashDir * 250;
+        this.onGround = false;
+        this.coyoteTimer = 0;
+        this.vx = this.dashDir * 510;
+        this.vy = -685;
+        this.dashMomentumTimer = 0.26;
+        this.squashX = 1.25;
+        this.squashY = 1.22;
+        audio.playJump(true);
+        vfx.spawnAfterimage(this.x, this.y, this.dashDir, '#ffffff');
+        vfx.spawnBurst(this.x, this.y, {
+          count: 12,
+          color: '#bfe8ff',
+          speedMin: 80,
+          speedMax: 240,
+          angleMin: -Math.PI,
+          angleMax: 0,
+          gravity: 220,
+          shape: 'spark',
+        });
+      } else if (this.dashTimer < 0.075 && this.attackCooldown <= 0 && input.consumeBuffer('attack')) {
+        // Dash-Slash cancel in the second half of Dash!
+        this.dashTimer = 0;
+        this.isDashing = false;
+        this.isShadowDashing = false;
+        this.vx = this.dashDir * 390;
+        this._startClawAttack(input, audio, vfx);
+      } else if (this.dashTimer <= 0) {
+        this.isDashing = false;
+        this.isShadowDashing = false;
+        this.vx = this.dashDir * 340;
       }
+
       this._moveAndCollide(dt, world, audio, vfx);
       this._updateActiveHitbox(dt, world, audio, vfx, enemies, boss);
       this._updateVerlet(dt);
@@ -229,25 +321,38 @@ export class VoidCatPlayer {
       return;
     }
 
-    // Horizontal movement
-    const moveDir = input.axisX;
-    const maxSpeed = 308;
+    // Dash Trigger BEFORE horizontal clamping so Dash cancels Attack/Recoil instantaneously!
+    if (this.abilities.dash && this.dashCooldown <= 0 && this.canAirDash && input.consumeBuffer('dash')) {
+      this._triggerDash(moveDir, audio, vfx);
+      this._moveAndCollide(dt, world, audio, vfx);
+      this._updateActiveHitbox(dt, world, audio, vfx, enemies, boss);
+      this._updateVerlet(dt);
+      this._updateProjectiles(dt, world, audio, vfx, enemies, boss);
+      return;
+    }
+
+    // Ultra-Dynamic Horizontal Movement (High speed + Instant turn-snap + Conserved Dash-Jump speed!)
+    const baseMaxSpeed = 372;
+    const maxSpeed = this.dashMomentumTimer > 0 && moveDir === this.facing ? 500 : baseMaxSpeed;
 
     if (this.recoilTimer > 0) {
       this.recoilTimer -= dt;
       this.vx = this.recoilVx;
     } else if (this.isFocusing) {
-      this.vx *= Math.exp(-20 * dt);
+      this.vx *= Math.exp(-22 * dt);
     } else if (this.wallJumpLockTimer <= 0) {
       if (moveDir !== 0) {
+        const isReversing = this.vx !== 0 && Math.sign(this.vx) !== moveDir;
         this.facing = moveDir;
-        const accel = this.onGround ? 3300 : 2300;
+        const accel = this.onGround
+          ? (isReversing ? 8200 : 4800)
+          : (isReversing ? 6200 : 3600);
         this.vx += moveDir * accel * dt;
         if (Math.abs(this.vx) > maxSpeed) {
-          this.vx = Math.sign(this.vx) * maxSpeed;
+          this.vx += (moveDir * maxSpeed - this.vx) * Math.min(1, dt * 14);
         }
       } else {
-        const decel = this.onGround ? 3600 : 1850;
+        const decel = this.onGround ? 4800 : 2400;
         if (Math.abs(this.vx) <= decel * dt) {
           this.vx = 0;
         } else {
@@ -258,19 +363,20 @@ export class VoidCatPlayer {
 
     // Coyote timer
     if (this.onGround) {
-      this.coyoteTimer = 0.115;
+      this.coyoteTimer = 0.12;
       this.canAirDash = true;
     } else {
       this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
     }
 
-    // Gravity & Wall Slide
-    const gravity = this.vy < 0 ? 1820 : 2150;
+    // Gravity with Apex Hang-Time (floats slightly at peak of jump for surgical mid-air Pogo & platforming!)
+    const nearApex = !this.onGround && Math.abs(this.vy) < 125;
+    const gravity = nearApex ? 1080 : this.vy < 0 ? 1860 : 2220;
     this.vy += gravity * dt;
-    if (this.vy > 920) this.vy = 920;
+    if (this.vy > 960) this.vy = 960;
 
     if (this.wallSlideDir !== 0 && !this.onGround && this.vy > 0) {
-      if (this.vy > 150) this.vy = 150;
+      if (this.vy > 145) this.vy = 145;
       if (Math.random() < 0.35) {
         vfx.spawnBurst(this.x + this.wallSlideDir * 14, this.y - 24, {
           count: 1,
@@ -286,26 +392,32 @@ export class VoidCatPlayer {
       }
     }
 
-    // Jump & Wall Jump
+    // Jump, Dash-Jump & Wall Jump
     if (input.consumeBuffer('jump')) {
       if (this.coyoteTimer > 0) {
         this._stopFocus(audio, false);
-        this.vy = -680;
+        const isDashJump = this.dashJumpGraceTimer > 0;
+        this.vy = -690;
+        if (isDashJump) {
+          this.vx = this.facing * 495;
+          this.dashMomentumTimer = 0.25;
+          vfx.spawnAfterimage(this.x, this.y, this.facing, '#9ee8ff');
+        }
         this.onGround = false;
         this.coyoteTimer = 0;
-        this.squashX = 0.76;
-        this.squashY = 1.28;
-        audio.playJump(false);
+        this.squashX = 0.75;
+        this.squashY = 1.3;
+        audio.playJump(isDashJump);
         vfx.spawnBurst(this.x, this.y, {
-          count: 7,
-          color: '#c4d8f2',
-          speedMin: 40,
-          speedMax: 140,
+          count: isDashJump ? 11 : 7,
+          color: '#c4e0ff',
+          speedMin: 50,
+          speedMax: 165,
           angleMin: -Math.PI,
           angleMax: 0,
           gravity: 220,
           sizeMin: 2,
-          sizeMax: 4,
+          sizeMax: 4.2,
           lifeMin: 0.18,
           lifeMax: 0.34,
         });
@@ -313,9 +425,9 @@ export class VoidCatPlayer {
         this._stopFocus(audio, false);
         const kickDir = -this.wallSlideDir;
         this.facing = kickDir;
-        this.vx = kickDir * 375;
-        this.vy = -640;
-        this.wallJumpLockTimer = 0.13;
+        this.vx = kickDir * 410;
+        this.vy = -655;
+        this.wallJumpLockTimer = 0.11;
         this.wallSlideDir = 0;
         this.canAirDash = true;
         this.squashX = 0.75;
@@ -334,41 +446,21 @@ export class VoidCatPlayer {
           lifeMax: 0.35,
         });
       } else {
-        input.buffers.jump = 0.08;
+        input.buffers.jump = 0.085;
       }
     }
 
-    if (!input.jumpHeld && this.vy < -210) {
+    if (!input.jumpHeld && this.vy < -220) {
       this.vy *= 0.52;
     }
 
-    // Shadow Dash trigger
-    if (this.abilities.shadowDash && this.dashCooldown <= 0 && this.canAirDash && input.consumeBuffer('dash')) {
-      this._stopFocus(audio, false);
-      const sharp = this.hasCharm('sharp_shadow');
-      this.dashDir = moveDir !== 0 ? moveDir : this.facing;
-      this.facing = this.dashDir;
-      this.dashTimer = sharp ? 0.195 : 0.175;
-      this.dashCooldown = 0.48;
-      this.isShadowDashing = true;
-      this.dashHitIds.clear();
-      this.invulnTimer = Math.max(this.invulnTimer, 0.23);
-      if (!this.onGround) this.canAirDash = false;
-      this.squashX = 1.45;
-      this.squashY = 0.65;
-
-      audio.playShadowDash();
-      vfx.spawnVoidTrail(this.x, this.y - 18, 12);
-      vfx.spawnShockwave(this.x, this.y - 18, sharp ? 68 : 52, sharp ? '#e599ff' : '#c98cff', 0.2);
-    }
-
-    // 4-Directional Claw Attack
+    // 4-Directional Fast Claw Attack
     if (this.attackCooldown <= 0 && input.consumeBuffer('attack')) {
       this._stopFocus(audio, false);
       this._startClawAttack(input, audio, vfx);
     }
 
-    // Purr Focus (Heal), Shade Panther Spell & Void Meteor Dive!
+    // Purr Focus, Shade Panther & Void Meteor Dive
     this._handleFocusAndSpell(dt, input, audio, vfx);
 
     // Move & Collide
@@ -398,10 +490,10 @@ export class VoidCatPlayer {
       this.lastSafePos.y = this.y;
     }
 
-    if (this.onGround && Math.abs(this.vx) > 80) {
+    if (this.onGround && Math.abs(this.vx) > 90) {
       this.stepTimer -= dt;
       if (this.stepTimer <= 0) {
-        this.stepTimer = 0.21;
+        this.stepTimer = 0.18;
         audio.playStep(world.room.hasPuddles);
       }
     }
@@ -413,7 +505,7 @@ export class VoidCatPlayer {
   }
 
   _checkSharpShadowHits(audio, vfx, enemies, boss) {
-    const r = { x: this.x - 28, y: this.y - this.h - 4, w: 56, h: this.h + 8 };
+    const r = { x: this.x - 30, y: this.y - this.h - 4, w: 60, h: this.h + 8 };
     for (const enemy of enemies) {
       if (enemy.dead || this.dashHitIds.has(enemy.uid)) continue;
       if (this._rectsOverlap(r, enemy.rect)) {
@@ -436,7 +528,7 @@ export class VoidCatPlayer {
     this._stopFocus(audio, false);
     this.soul -= 33;
     this.isDiving = true;
-    this.diveWindupTimer = 0.16;
+    this.diveWindupTimer = 0.14;
     this.vx = 0;
     this.vy = -120;
     this.invulnTimer = Math.max(this.invulnTimer, 0.85);
@@ -453,7 +545,7 @@ export class VoidCatPlayer {
     }
 
     this.vx = 0;
-    this.vy = 1180;
+    this.vy = 1240;
     vfx.spawnVoidTrail(this.x, this.y - 24, 3);
     vfx.spawnAfterimage(this.x, this.y, this.facing, '#d88cff');
 
@@ -498,9 +590,8 @@ export class VoidCatPlayer {
   }
 
   _handleFocusAndSpell(dt, input, audio, vfx) {
-    const healTargetTime = this.hasCharm('purr_charm') ? 0.52 : 0.78;
+    const healTargetTime = this.hasCharm('purr_charm') ? 0.48 : 0.74;
 
-    // Dedicated quick-cast spell button (Q)
     if (input.justPressed('KeyQ') && this.soul >= 33) {
       if (!this.onGround && input.axisY > 0) {
         this._startVoidDive(audio, vfx);
@@ -513,7 +604,6 @@ export class VoidCatPlayer {
     if (input.focusHeld) {
       this.focusKeyHoldTime += dt;
 
-      // Instant aerial Void Meteor Dive if holding Down + tapping Soul in air!
       if (!this.onGround && input.axisY > 0 && this.soul >= 33 && this.focusKeyHoldTime < 0.12) {
         this.focusKeyHoldTime = 0;
         this._startVoidDive(audio, vfx);
@@ -601,8 +691,8 @@ export class VoidCatPlayer {
   _castShadePanther(audio, vfx) {
     this._stopFocus(audio, false);
     this.soul -= 33;
-    this.recoilTimer = 0.1;
-    this.recoilVx = -this.facing * 240;
+    this.recoilTimer = 0.08;
+    this.recoilVx = -this.facing * 230;
     if (!this.onGround && this.vy > 0) this.vy = 0;
 
     audio.playShadeSpell();
@@ -613,7 +703,7 @@ export class VoidCatPlayer {
     this.projectiles.push({
       x: this.x + this.facing * 26,
       y: this.y - 22,
-      vx: this.facing * 900,
+      vx: this.facing * 940,
       w: 88,
       h: 42,
       facing: this.facing,
@@ -624,7 +714,7 @@ export class VoidCatPlayer {
   }
 
   _startClawAttack(input, audio, vfx) {
-    this.attackCooldown = 0.25;
+    this.attackCooldown = 0.185; // Fast agile feline claw slashes!
     this.comboStep = (this.comboStep + 1) % 3;
 
     const isLong = this.hasCharm('long_claw');
@@ -638,8 +728,8 @@ export class VoidCatPlayer {
       dir = 'down';
     }
 
-    const baseW = Math.round(88 * reachScale);
-    const baseH = Math.round(56 * reachScale);
+    const baseW = Math.round(92 * reachScale);
+    const baseH = Math.round(58 * reachScale);
     let hx = this.x;
     let hy = this.y - this.h * 0.5;
     let hw = baseW;
@@ -652,13 +742,13 @@ export class VoidCatPlayer {
       hx = this.x - 6 - hw;
       hy = this.y - this.h - 10;
     } else if (dir === 'up') {
-      hw = Math.round(84 * reachScale);
-      hh = Math.round(78 * reachScale);
+      hw = Math.round(86 * reachScale);
+      hh = Math.round(80 * reachScale);
       hx = this.x - hw / 2;
       hy = this.y - this.h - hh + 6;
     } else if (dir === 'down') {
-      hw = Math.round(90 * reachScale);
-      hh = Math.round(80 * reachScale);
+      hw = Math.round(94 * reachScale);
+      hh = Math.round(82 * reachScale);
       hx = this.x - hw / 2;
       hy = this.y - 10;
     }
@@ -669,25 +759,25 @@ export class VoidCatPlayer {
       y: hy,
       w: hw,
       h: hh,
-      timer: 0.115,
+      timer: 0.11,
       damage: 10,
       pogoTriggered: false,
       hitIds: new Set(),
     };
 
-    const arcX = dir === 'right' ? this.x + 30 : dir === 'left' ? this.x - 30 : this.x;
+    const arcX = dir === 'right' ? this.x + 32 : dir === 'left' ? this.x - 32 : this.x;
     const arcY = dir === 'up' ? this.y - 54 : dir === 'down' ? this.y + 8 : this.y - 20;
 
     audio.playClawSlash(dir, this.comboStep);
     vfx.spawnSlashArc(arcX, arcY, dir, isLong, isLong ? '#9ee8ff' : '#ffffff', this.comboStep);
   }
 
-  _triggerPogoBounce(audio, vfx, impactX, impactY, boost = -625, clang = false) {
+  _triggerPogoBounce(audio, vfx, impactX, impactY, boost = -640, clang = false) {
     if (this.activeHitbox) this.activeHitbox.pogoTriggered = true;
     this.vy = boost;
-    this.canAirDash = true;
-    this.squashX = 0.8;
-    this.squashY = 1.25;
+    this.canAirDash = true; // Pogo resets air-dash immediately!
+    this.squashX = 0.78;
+    this.squashY = 1.26;
     if (clang) {
       audio.playMetallicClang(1.05);
     }
@@ -717,17 +807,15 @@ export class VoidCatPlayer {
     const room = world.room;
     const soulGain = this.hasCharm('soul_milk') ? 21 : 14;
 
-    // 1. Pogo off Spikes
     if (hb.dir === 'down' && !hb.pogoTriggered && room.spikes) {
       for (const sp of room.spikes) {
         if (this._rectsOverlap(hb, sp)) {
-          this._triggerPogoBounce(audio, vfx, this.x, sp.y, -630, true);
+          this._triggerPogoBounce(audio, vfx, this.x, sp.y, -645, true);
           break;
         }
       }
     }
 
-    // 2. Hit / Pogo Bouncy Glowing Mushrooms
     if (!hb.hitIds.has('shroom') && room.bouncyMushrooms) {
       for (const m of room.bouncyMushrooms) {
         const mr = { x: m.x - m.r, y: m.y - m.r, w: m.r * 2, h: m.r * 1.4 };
@@ -735,7 +823,7 @@ export class VoidCatPlayer {
           hb.hitIds.add('shroom');
           m.squish = 0.35;
           if (hb.dir === 'down') {
-            this._triggerPogoBounce(audio, vfx, m.x, m.y - m.r * 0.5, -790, false);
+            this._triggerPogoBounce(audio, vfx, m.x, m.y - m.r * 0.5, -800, false);
             audio.playJump(true);
           }
           break;
@@ -743,7 +831,6 @@ export class VoidCatPlayer {
       }
     }
 
-    // 3. Reclaim Shade Ghost
     if (this.shadeGhost && this.shadeGhost.roomId === world.currentRoomId && !hb.hitIds.has('shade')) {
       const sr = { x: this.shadeGhost.x - 22, y: this.shadeGhost.y - 44, w: 44, h: 44 };
       if (this._rectsOverlap(hb, sr)) {
@@ -759,11 +846,10 @@ export class VoidCatPlayer {
         vfx.spawnShockwave(gx, gy, 120, '#ffffff', 0.35);
         vfx.spawnVoidTrail(gx, gy, 24);
         vfx.spawnFloatingText(gx, gy - 20, 'ТЕНЬ ВОЗВРАЩЕНА!', '#ffffff');
-        if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, gx, gy, -620, false);
+        if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, gx, gy, -635, false);
       }
     }
 
-    // 4. Hit breakable crystals, Mask Shards & Collectible Collar Charms!
     for (let i = world.activeProps.length - 1; i >= 0; i--) {
       const prop = world.activeProps[i];
       if (hb.hitIds.has(prop.id)) continue;
@@ -811,7 +897,6 @@ export class VoidCatPlayer {
       }
     }
 
-    // 5. Hit Shortcut Gate Levers
     if (room.shortcutGates) {
       for (const gate of room.shortcutGates) {
         if (world.collectedItems.has(gate.id)) continue;
@@ -825,7 +910,6 @@ export class VoidCatPlayer {
       }
     }
 
-    // 6. Hit Enemies & Blade Parry Clash!
     for (const enemy of enemies) {
       if (enemy.dead) continue;
 
@@ -837,7 +921,7 @@ export class VoidCatPlayer {
             enemy.projectiles.splice(pIdx, 1);
             audio.playMetallicClang(1.3);
             vfx.spawnPogoSparks(ep.x, ep.y);
-            if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, ep.x, ep.y, -600, false);
+            if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, ep.x, ep.y, -620, false);
           }
         }
       }
@@ -846,7 +930,6 @@ export class VoidCatPlayer {
       if (this._rectsOverlap(hb, enemy.rect)) {
         hb.hitIds.add(enemy.uid);
 
-        // Blade Parry Clash if striking a lunging Shield Guard mid-swing!
         if (enemy.type === 'shield_guard' && enemy.state === 'lunge') {
           this.invulnTimer = Math.max(this.invulnTimer, 0.32);
           this.addSoul(18);
@@ -857,7 +940,7 @@ export class VoidCatPlayer {
           vfx.spawnFloatingText(this.x, this.y - 52, 'ПАРИРОВАНИЕ!', '#ffffff');
           enemy.state = 'recover';
           enemy.stateTimer = 0.9;
-          if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, enemy.x, enemy.y - enemy.h, -640, false);
+          if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, enemy.x, enemy.y - enemy.h, -645, false);
           continue;
         }
 
@@ -868,30 +951,29 @@ export class VoidCatPlayer {
           vfx.triggerHitStop(0.045);
           vfx.spawnPogoSparks((this.x + enemy.x) * 0.5, enemy.y - 24);
           if (hb.dir === 'down') {
-            this._triggerPogoBounce(audio, vfx, enemy.x, enemy.y - enemy.h, -625, false);
+            this._triggerPogoBounce(audio, vfx, enemy.x, enemy.y - enemy.h, -640, false);
           } else {
-            this.recoilTimer = 0.11;
-            this.recoilVx = hb.dir === 'right' ? -290 : 290;
+            this.recoilTimer = 0.09;
+            this.recoilVx = hb.dir === 'right' ? -270 : 270;
           }
         } else {
           this.addSoul(soulGain);
           if (result === 'killed') {
             this.lunarShards += enemy.shardReward || 5;
           }
-          vfx.triggerHitStop(result === 'killed' ? 0.065 : 0.04);
+          vfx.triggerHitStop(result === 'killed' ? 0.06 : 0.038);
           vfx.shake(5.5, 0.12, hb.dir === 'right' ? 1 : hb.dir === 'left' ? -1 : 0, hb.dir === 'down' ? -1 : 0);
 
           if (hb.dir === 'down') {
-            this._triggerPogoBounce(audio, vfx, enemy.x, enemy.y - enemy.h, -630, false);
+            this._triggerPogoBounce(audio, vfx, enemy.x, enemy.y - enemy.h, -645, false);
           } else if (hb.dir === 'left' || hb.dir === 'right') {
-            this.recoilTimer = 0.08;
-            this.recoilVx = hb.dir === 'right' ? -195 : 195;
+            this.recoilTimer = 0.065;
+            this.recoilVx = hb.dir === 'right' ? -185 : 185;
           }
         }
       }
     }
 
-    // 7. Hit Boss & Parry Boss Lance!
     if (boss && boss.active && !boss.defeated) {
       for (let i = boss.projectiles.length - 1; i >= 0; i--) {
         const bp = boss.projectiles[i];
@@ -900,14 +982,13 @@ export class VoidCatPlayer {
           boss.projectiles.splice(i, 1);
           audio.playMetallicClang(1.25);
           vfx.spawnPogoSparks(bp.x, bp.y);
-          if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, bp.x, bp.y, -620, false);
+          if (hb.dir === 'down') this._triggerPogoBounce(audio, vfx, bp.x, bp.y, -635, false);
         }
       }
 
       if (!hb.hitIds.has('boss') && this._rectsOverlap(hb, boss.rect)) {
         hb.hitIds.add('boss');
 
-        // Clash Parry if striking Vesper mid-dash!
         if (boss.state === 'dash') {
           this.invulnTimer = Math.max(this.invulnTimer, 0.3);
           audio.playMetallicClang(1.5);
@@ -919,14 +1000,14 @@ export class VoidCatPlayer {
 
         boss.takeHit(hb.damage, this.x, audio, vfx);
         this.addSoul(this.hasCharm('soul_milk') ? 18 : 12);
-        vfx.triggerHitStop(0.045);
+        vfx.triggerHitStop(0.042);
         vfx.shake(6, 0.13);
 
         if (hb.dir === 'down') {
-          this._triggerPogoBounce(audio, vfx, boss.x, boss.y - boss.h * 0.8, -640, false);
+          this._triggerPogoBounce(audio, vfx, boss.x, boss.y - boss.h * 0.8, -650, false);
         } else if (hb.dir === 'left' || hb.dir === 'right') {
-          this.recoilTimer = 0.08;
-          this.recoilVx = hb.dir === 'right' ? -210 : 210;
+          this.recoilTimer = 0.065;
+          this.recoilVx = hb.dir === 'right' ? -195 : 195;
         }
       }
     }
@@ -1019,6 +1100,17 @@ export class VoidCatPlayer {
         rect = this.bodyRect;
       }
     }
+
+    // Keep ground contact locked when gliding horizontally at vy === 0 (e.g. during ground Dash!)
+    if (!this.onGround && this.vy === 0) {
+      const footProbe = { x: this.x - this.w / 2 + 2, y: this.y, w: this.w - 4, h: 2 };
+      for (const s of solids) {
+        if (this._rectsOverlap(footProbe, s)) {
+          this.onGround = true;
+          break;
+        }
+      }
+    }
   }
 
   _checkSpikesAndMushrooms(world, audio, vfx) {
@@ -1031,7 +1123,7 @@ export class VoidCatPlayer {
         const dx = Math.abs(this.x - m.x);
         if (dx < m.r + 10 && this.vy > 0 && this.y >= m.y - m.r && this.y <= m.y + 12) {
           this.isDiving = false;
-          this.vy = -770;
+          this.vy = -785;
           this.canAirDash = true;
           m.squish = 0.35;
           this.squashX = 0.78;
@@ -1075,16 +1167,18 @@ export class VoidCatPlayer {
 
     this._stopFocus(audio, false);
     this.restingOnBench = false;
+    this.isDashing = false;
+    this.dashTimer = 0;
     this.hp = Math.max(0, this.hp - amount);
     this.invulnTimer = 1.35;
-    this.hurtStunTimer = 0.18;
+    this.hurtStunTimer = 0.16;
 
     const pushDir = this.x >= sourceX ? 1 : -1;
-    this.vx = pushDir * 310;
+    this.vx = pushDir * 320;
     this.vy = -380;
 
     audio.playMeow('hurt');
-    vfx.triggerHitStop(0.11);
+    vfx.triggerHitStop(0.1);
     vfx.shake(12, 0.28);
     vfx.flashScreen(0.38, '#ff4d6d');
 
@@ -1108,14 +1202,14 @@ export class VoidCatPlayer {
   }
 
   _updateVerlet(dt) {
-    const sway = Math.sin(this.animTime * 5.2) * 5;
+    const sway = Math.sin(this.animTime * 5.6) * 5;
     this.tailNodes[0].x = this.x - this.facing * 8;
     this.tailNodes[0].y = this.y - (this.restingOnBench ? 8 : 13);
 
     for (let i = 1; i < this.tailNodes.length; i++) {
       const prev = this.tailNodes[i - 1];
       const cur = this.tailNodes[i];
-      cur.x += (-this.facing * 28) * dt;
+      cur.x += (-this.facing * 32) * dt;
       cur.y += (-38 + sway * (i * 0.35)) * dt;
 
       const dx = cur.x - prev.x;
@@ -1135,8 +1229,8 @@ export class VoidCatPlayer {
       const prev = this.scarfNodes[i - 1];
       const cur = this.scarfNodes[i];
 
-      const windX = -this.facing * (38 + Math.abs(this.vx) * 0.28);
-      const gravityY = 48 + Math.sin(this.animTime * 8 + i) * 14;
+      const windX = -this.facing * (42 + Math.abs(this.vx) * 0.32);
+      const gravityY = 46 + Math.sin(this.animTime * 9 + i) * 15;
       cur.x += windX * dt;
       cur.y += gravityY * dt;
 
@@ -1164,7 +1258,7 @@ export class VoidCatPlayer {
       this._drawShadePanther(ctx, cam, p);
     }
 
-    if (this.invulnTimer > 0 && !this.isShadowDashing && !this.isDiving && Math.floor(this.invulnTimer * 18) % 2 === 0) {
+    if (this.invulnTimer > 0 && !this.isDashing && !this.isDiving && Math.floor(this.invulnTimer * 18) % 2 === 0) {
       ctx.save();
       ctx.globalAlpha = 0.45;
       this._drawCatCharacter(ctx, cam);
@@ -1181,7 +1275,6 @@ export class VoidCatPlayer {
 
     ctx.save();
 
-    // Void Meteor Dive visual!
     if (this.isDiving) {
       ctx.translate(sx, sy - 20);
       const g = ctx.createRadialGradient(0, 6, 4, 0, -10, 42);
@@ -1201,17 +1294,29 @@ export class VoidCatPlayer {
       return;
     }
 
-    // Shadow Dash streak
-    if (this.isShadowDashing) {
+    // Sleek Dash Streak (Silver-Azure Wind Cloak at start, Violet-Black Void Smoke once Shade Cloak acquired!)
+    if (this.isDashing) {
       const sharp = this.hasCharm('sharp_shadow');
+      const hasShade = this.abilities.shadowDash;
       ctx.translate(sx, sy - 18);
       ctx.scale(this.facing, 1);
-      ctx.fillStyle = '#04060b';
-      ctx.strokeStyle = sharp ? '#ffb8ff' : '#c98cff';
-      ctx.lineWidth = sharp ? 3 : 2;
+
+      ctx.fillStyle = '#050811';
+      ctx.strokeStyle = sharp ? '#ffb8ff' : hasShade ? '#c98cff' : '#9ee8ff';
+      ctx.lineWidth = sharp ? 3 : 2.2;
       ctx.beginPath();
-      ctx.ellipse(0, 0, sharp ? 42 : 34, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, sharp ? 42 : 36, 11, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+
+      // Streaming wind/void lines behind cat
+      ctx.strokeStyle = hasShade ? 'rgba(216, 140, 255, 0.7)' : 'rgba(215, 242, 255, 0.8)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-48, -6);
+      ctx.lineTo(-14, -6);
+      ctx.moveTo(-54, 4);
+      ctx.lineTo(-18, 4);
       ctx.stroke();
 
       ctx.fillStyle = '#ffffff';
@@ -1288,26 +1393,23 @@ export class VoidCatPlayer {
       return;
     }
 
-    const runCycle = Math.abs(this.vx) > 35 && this.onGround ? Math.sin(this.animTime * 20) : 0;
+    const runCycle = Math.abs(this.vx) > 35 && this.onGround ? Math.sin(this.animTime * 23) : 0;
     const breath = Math.sin(this.animTime * 3.5) * 0.8;
 
-    // Paws
     ctx.strokeStyle = '#060810';
     ctx.lineWidth = 4.2;
     ctx.beginPath();
     ctx.moveTo(-4, -11);
-    ctx.lineTo(-4 + runCycle * 6, -1);
+    ctx.lineTo(-4 + runCycle * 6.5, -1);
     ctx.moveTo(5, -11);
-    ctx.lineTo(5 - runCycle * 6, -1);
+    ctx.lineTo(5 - runCycle * 6.5, -1);
     ctx.stroke();
 
-    // Torso
     ctx.fillStyle = '#060810';
     ctx.beginPath();
     ctx.ellipse(0, -15, 9, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Pale Cloak
     ctx.fillStyle = '#e2ecfc';
     ctx.strokeStyle = '#8aa2c9';
     ctx.lineWidth = 1.1;
@@ -1323,7 +1425,6 @@ export class VoidCatPlayer {
     ctx.fill();
     ctx.stroke();
 
-    // Glowing Collar Bell if any Charm is equipped!
     if (this.equippedCharms.size > 0) {
       ctx.fillStyle = this.hasCharm('sharp_shadow')
         ? '#e599ff'
@@ -1335,8 +1436,7 @@ export class VoidCatPlayer {
       ctx.fill();
     }
 
-    // Cat Head
-    const headTilt = this.isFocusing ? 0.14 : this.vx !== 0 ? 0.06 : 0;
+    const headTilt = this.isFocusing ? 0.14 : Math.abs(this.vx) > 60 ? 0.09 : 0;
     ctx.save();
     ctx.translate(1, -30 + breath);
     ctx.rotate(headTilt);
@@ -1395,7 +1495,7 @@ export class VoidCatPlayer {
     ctx.restore();
 
     if (this.isFocusing) {
-      const targetT = this.hasCharm('purr_charm') ? 0.52 : 0.78;
+      const targetT = this.hasCharm('purr_charm') ? 0.48 : 0.74;
       const p = Math.min(1, this.focusTimer / targetT);
       ctx.strokeStyle = `rgba(255, 255, 255, ${0.35 + p * 0.6})`;
       ctx.lineWidth = 2 + p * 2.5;
