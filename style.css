@@ -1,0 +1,423 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at center, #0a1020 0%, #030408 100%);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  font-family: 'Palatino Linotype', 'Book Antiqua', 'Georgia', serif;
+  color: #e8edf5;
+}
+
+#game-wrapper {
+  width: 100vw;
+  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+#stage-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+#game-canvas {
+  width: min(100dvw, calc(100dvh * (16 / 9)));
+  height: min(100dvh, calc(100dvw * (9 / 16)));
+  max-width: 100dvw;
+  max-height: 100dvh;
+  box-shadow: 0 0 90px rgba(0, 0, 0, 0.96), 0 0 2px rgba(185, 215, 255, 0.2);
+  background: #05070d;
+  cursor: crosshair;
+  display: block;
+}
+
+#portrait-hint {
+  display: none;
+  margin-top: 8px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: rgba(196, 218, 248, 0.72);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+/* ==================== TOP GOTHIC UTILITY BAR ==================== */
+#top-utility-bar {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 30;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.gothic-pill {
+  appearance: none;
+  background: linear-gradient(180deg, rgba(16, 24, 42, 0.82) 0%, rgba(7, 10, 20, 0.9) 100%);
+  border: 1px solid rgba(175, 205, 245, 0.36);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.65), inset 0 0 8px rgba(175, 210, 255, 0.08);
+  color: #dce9fb;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: transform 0.1s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.gothic-pill:hover {
+  border-color: rgba(225, 240, 255, 0.75);
+  box-shadow: 0 0 14px rgba(160, 210, 255, 0.28);
+}
+
+.gothic-pill:active,
+.gothic-pill.is-active {
+  transform: scale(0.94);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.pill-icon {
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ==================== STYLIZED HOLLOW KNIGHT TOUCH CONTROLS ==================== */
+.touch-ui {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
+}
+
+body.show-touch-controls .touch-ui {
+  display: flex;
+}
+
+.touch-zone {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+/* --- Left Zone: Ornate Runic Compass Joystick --- */
+.touch-left {
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.hk-dpad {
+  pointer-events: auto;
+  touch-action: none;
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  position: relative;
+  background: radial-gradient(circle, rgba(16, 25, 46, 0.55) 0%, rgba(6, 9, 18, 0.72) 72%, rgba(4, 6, 12, 0.15) 100%);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(155, 195, 255, 0.1);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dpad-filigree {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dpad-arrow {
+  fill: rgba(190, 215, 250, 0.34);
+  transition: fill 0.08s ease, filter 0.08s ease;
+}
+
+.hk-dpad.dir-up .dpad-arrow.dir-up,
+.hk-dpad.dir-down .dpad-arrow.dir-down,
+.hk-dpad.dir-left .dpad-arrow.dir-left,
+.hk-dpad.dir-right .dpad-arrow.dir-right {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 6px rgba(190, 230, 255, 0.95));
+}
+
+.hk-dpad-knob {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #1c2842 0%, #070a13 78%);
+  border: 2px solid rgba(215, 232, 255, 0.72);
+  box-shadow: 0 0 16px rgba(150, 200, 255, 0.35), inset 0 0 8px rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.04s linear;
+}
+
+/* Cute glowing Void-Cat eyes inside the joystick orb! */
+.knob-eyes {
+  display: flex;
+  gap: 8px;
+}
+
+.knob-eyes span {
+  width: 6px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px #bfe8ff;
+}
+
+/* --- Contextual Interact Button (Bench / Altar / Lore) --- */
+.hk-btn {
+  pointer-events: auto;
+  touch-action: none;
+  appearance: none;
+  position: relative;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, rgba(28, 40, 68, 0.78) 0%, rgba(8, 12, 24, 0.88) 80%);
+  border: 2px solid rgba(185, 212, 248, 0.52);
+  color: #e6f0ff;
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.72),
+    inset 0 0 12px rgba(185, 218, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(5px);
+  transition: transform 0.07s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease;
+}
+
+/* Ornate inner diamond filigree ring on every Hollow Knight button */
+.hk-btn::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px solid rgba(215, 232, 255, 0.2);
+  pointer-events: none;
+}
+
+.hk-btn.is-pressed,
+.hk-btn:active {
+  transform: scale(0.9);
+  border-color: #ffffff;
+  color: #ffffff;
+  background: radial-gradient(circle at center, rgba(95, 145, 225, 0.55) 0%, rgba(14, 22, 42, 0.92) 80%);
+  box-shadow: 0 0 22px rgba(190, 228, 255, 0.72), inset 0 0 14px rgba(255, 255, 255, 0.35);
+}
+
+.hk-svg {
+  width: 54%;
+  height: 54%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px rgba(185, 220, 255, 0.35));
+}
+
+.hk-sublabel {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(218, 234, 255, 0.82);
+  margin-top: 1px;
+  pointer-events: none;
+}
+
+.hk-btn-context {
+  width: auto;
+  height: 40px;
+  border-radius: 999px;
+  flex-direction: row;
+  gap: 7px;
+  padding: 0 15px;
+  margin-left: 8px;
+  opacity: 0.32;
+  transform: scale(0.94);
+  border-color: rgba(255, 212, 130, 0.45);
+  color: #ffe7b3;
+}
+
+.hk-btn-context .hk-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.hk-btn-context .hk-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.hk-btn-context.is-available {
+  opacity: 1;
+  transform: scale(1);
+  border-color: #ffd984;
+  box-shadow: 0 0 20px rgba(255, 205, 105, 0.55), inset 0 0 10px rgba(255, 220, 140, 0.25);
+  animation: pulseWarm 1.5s infinite ease-in-out;
+}
+
+@keyframes pulseWarm {
+  0%, 100% { box-shadow: 0 0 14px rgba(255, 205, 105, 0.42); }
+  50% { box-shadow: 0 0 26px rgba(255, 218, 135, 0.85); }
+}
+
+/* --- Right Zone: Ergonomic Feline Combat Rosette --- */
+.rosette-cluster {
+  position: relative;
+  width: 228px;
+  height: 196px;
+  pointer-events: none;
+}
+
+/* Primary Claw Slash — Bottom Right thumb home */
+.hk-btn-attack {
+  position: absolute;
+  right: 4px;
+  bottom: 8px;
+  width: 82px;
+  height: 82px;
+  border-color: rgba(220, 238, 255, 0.78);
+}
+
+/* Primary Jump — Bottom Left of Claw */
+.hk-btn-jump {
+  position: absolute;
+  left: 16px;
+  bottom: 4px;
+  width: 78px;
+  height: 78px;
+  border-color: rgba(168, 225, 255, 0.72);
+}
+
+/* Quick Pogo (Down + Claw) — Center arch between Jump & Dash */
+.hk-btn-pogo {
+  position: absolute;
+  left: 78px;
+  bottom: 86px;
+  width: 58px;
+  height: 58px;
+  border-color: rgba(130, 245, 220, 0.62);
+  color: #c8fff2;
+}
+
+/* Shadow Dash — Top Right above Claw */
+.hk-btn-dash {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 64px;
+  height: 64px;
+  border-color: rgba(208, 142, 255, 0.7);
+  color: #edd4ff;
+}
+
+.hk-btn-dash.is-locked {
+  opacity: 0.34;
+  border-style: dashed;
+}
+
+/* Soul Vessel (Hold = Purr Heal, Tap = Shade Panther / Dive) — Upper Left */
+.hk-btn-soul {
+  position: absolute;
+  left: 4px;
+  top: 22px;
+  width: 64px;
+  height: 64px;
+  border-color: rgba(180, 205, 240, 0.45);
+}
+
+.hk-btn-soul.soul-ready {
+  border-color: #ffffff;
+  color: #ffffff;
+  box-shadow: 0 0 22px rgba(220, 240, 255, 0.65), inset 0 0 14px rgba(255, 255, 255, 0.28);
+}
+
+/* ==================== PORTRAIT MOBILE ADAPTATION ==================== */
+@media (orientation: portrait) and (max-width: 900px) {
+  #game-wrapper {
+    justify-content: flex-start;
+  }
+
+  #stage-container {
+    height: auto;
+    margin-top: max(48px, calc(env(safe-area-inset-top) + 40px));
+  }
+
+  #game-canvas {
+    width: 100dvw;
+    height: calc(100dvw * (9 / 16));
+  }
+
+  body.show-touch-controls #portrait-hint {
+    display: block;
+  }
+
+  .touch-ui {
+    padding-bottom: max(26px, calc(env(safe-area-inset-bottom) + 16px));
+  }
+
+  .pill-label {
+    display: none;
+  }
+
+  .gothic-pill {
+    padding: 7px 11px;
+  }
+}
+
+@media (max-height: 460px) and (orientation: landscape) {
+  /* Compact landscape phones (iPhone SE / Android compact) */
+  .hk-dpad {
+    width: 132px;
+    height: 132px;
+  }
+  .rosette-cluster {
+    transform: scale(0.9);
+    transform-origin: bottom right;
+  }
+  .pill-label {
+    display: none;
+  }
+}

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Hollow Paw: Девять Жизней Пустоты</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Top Gothic Utility Bar (works seamlessly on Mobile & Desktop) -->
+    <div id="top-utility-bar" aria-label="Меню управления">
+      <button id="util-map" class="gothic-pill" type="button" title="Карта и Ошейники-Амулеты (M / Tab)">
+        <span class="pill-icon">❖</span>
+        <span class="pill-label">Карта · Амулеты</span>
+      </button>
+      <button id="util-sound" class="gothic-pill" type="button" title="Звук Вкл/Выкл (N)">
+        <span class="pill-icon" id="util-sound-icon">♪</span>
+        <span class="pill-label">Звук</span>
+      </button>
+      <button id="util-touch" class="gothic-pill" type="button" title="Показать/скрыть сенсорные кнопки">
+        <span class="pill-icon">🐾</span>
+        <span class="pill-label">Кнопки</span>
+      </button>
+      <button id="util-fullscreen" class="gothic-pill" type="button" title="Полный экран">
+        <span class="pill-icon">⛶</span>
+        <span class="pill-label">Экран</span>
+      </button>
+      <button id="util-pause" class="gothic-pill" type="button" title="Пауза (Esc)">
+        <span class="pill-icon">⏸</span>
+      </button>
+    </div>
+
+    <!-- Main Game Viewport -->
+    <div id="stage-container">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+      <div id="portrait-hint">↻ Горизонтальный режим раскроет руины на весь экран — но можно играть и вертикально!</div>
+    </div>
+
+    <!-- Stylized Hollow Knight Feline Touch Controls -->
+    <div id="touch-controls" class="touch-ui" aria-label="Сенсорное управление">
+      <!-- Left Zone: Ornate Runic Compass Joystick + Contextual Interact Gem -->
+      <div class="touch-zone touch-left">
+        <button id="btn-interact" class="hk-btn hk-btn-context" type="button" aria-label="Взаимодействовать">
+          <svg viewBox="0 0 64 64" class="hk-svg">
+            <path d="M32 8 L40 24 L56 32 L40 40 L32 56 L24 40 L8 32 L24 24 Z" fill="none" stroke="currentColor" stroke-width="3"/>
+            <circle cx="32" cy="32" r="7" fill="currentColor"/>
+          </svg>
+          <span class="hk-label">Отдых / Дар</span>
+        </button>
+
+        <div id="touch-dpad" class="hk-dpad">
+          <svg viewBox="0 0 160 160" class="dpad-filigree">
+            <circle cx="80" cy="80" r="68" fill="none" stroke="rgba(168, 198, 240, 0.28)" stroke-width="2"/>
+            <circle cx="80" cy="80" r="52" fill="none" stroke="rgba(168, 198, 240, 0.14)" stroke-width="1.5" stroke-dasharray="5 5"/>
+            <!-- Gothic cardinal points -->
+            <path class="dpad-arrow dir-up" d="M80 10 L90 28 L80 23 L70 28 Z" />
+            <path class="dpad-arrow dir-down" d="M80 150 L90 132 L80 137 L70 132 Z" />
+            <path class="dpad-arrow dir-left" d="M10 80 L28 70 L23 80 L28 90 Z" />
+            <path class="dpad-arrow dir-right" d="M150 80 L132 70 L137 80 L132 90 Z" />
+          </svg>
+          <div id="dpad-knob" class="hk-dpad-knob">
+            <div class="knob-eyes"><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Zone: Feline Combat Rosette (Claw, Jump, Quick-Pogo, Soul/Purr, Shadow Dash) -->
+      <div class="touch-zone touch-right">
+        <div class="rosette-cluster">
+          <!-- Soul / Purr Heal (Hold) / Shade Spell (Tap) -->
+          <button id="btn-soul" class="hk-btn hk-btn-soul" type="button" aria-label="Душа и Мурчание">
+            <svg viewBox="0 0 64 64" class="hk-svg">
+              <!-- Cat-eared Soul Vessel -->
+              <path d="M16 26 L13 10 L26 19 A18 18 0 0 1 38 19 L51 10 L48 26 A19 19 0 1 1 16 26 Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>
+              <circle cx="25" cy="35" r="3.2" fill="currentColor"/>
+              <circle cx="39" cy="35" r="3.2" fill="currentColor"/>
+            </svg>
+            <span class="hk-sublabel">Душа · Хил</span>
+          </button>
+
+          <!-- Shadow Dash -->
+          <button id="btn-dash" class="hk-btn hk-btn-dash is-locked" type="button" aria-label="Теневой Рывок">
+            <svg viewBox="0 0 64 64" class="hk-svg">
+              <!-- Streaking Shadow Cat Cloak -->
+              <path d="M10 34 Q26 18 52 24 L44 32 L54 36 Q30 46 10 34 Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>
+              <line x1="6" y1="26" x2="20" y2="26" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              <line x1="4" y1="40" x2="22" y2="40" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            <span class="hk-sublabel">Рывок</span>
+          </button>
+
+          <!-- Quick Down-Slash Pogo Button (Effortless mobile Pogo!) -->
+          <button id="btn-pogo" class="hk-btn hk-btn-pogo" type="button" aria-label="Удар вниз Пого">
+            <svg viewBox="0 0 64 64" class="hk-svg">
+              <path d="M32 12 L32 42 M20 32 L32 46 L44 32" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M14 44 Q32 58 50 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <span class="hk-sublabel">Пого ↓</span>
+          </button>
+
+          <!-- Jump (Hold for high jump) -->
+          <button id="btn-jump" class="hk-btn hk-btn-jump" type="button" aria-label="Прыжок">
+            <svg viewBox="0 0 64 64" class="hk-svg">
+              <!-- Winged Feline Leap -->
+              <path d="M32 48 C22 40 12 36 10 22 C18 24 26 30 32 38 C38 30 46 24 54 22 C52 36 42 40 32 48 Z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>
+              <path d="M25 22 L32 13 L39 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="hk-sublabel">Прыжок</span>
+          </button>
+
+          <!-- Primary Claw Slash -->
+          <button id="btn-attack" class="hk-btn hk-btn-attack" type="button" aria-label="Удар когтями">
+            <svg viewBox="0 0 64 64" class="hk-svg">
+              <!-- Triple Feline Silver Claw Crescents -->
+              <path d="M15 46 Q28 24 49 14" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/>
+              <path d="M21 52 Q34 32 54 22" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M10 38 Q22 20 41 10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+            <span class="hk-sublabel">Когти</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
