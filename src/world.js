@@ -32,7 +32,8 @@ export const CHARM_DEFS = [
 ];
 
 export const ROOM_DEFS = {
-  // 1. Forgotten Rooftop (Tutorial + First Warm Lantern Bench + Starter Charm)
+  // 1. Forgotten Rooftop — tutorial: jump over a thorn gutter, roof-ridge hop,
+  //    dash/pogo over a wide gap, and an optional chimney climb to the first charm.
   rooftop: {
     id: 'rooftop',
     name: 'ЗАБЫТЫЙ КАРНИЗ',
@@ -49,60 +50,63 @@ export const ROOM_DEFS = {
       { x: 2340, y: 0, w: 60, h: 540 },
       { x: 2340, y: 740, w: 60, h: 180 },
 
-      { x: 0, y: 740, w: 780, h: 180 },
-      { x: 780, y: 830, w: 380, h: 90 },
-      { x: 1160, y: 740, w: 1240, h: 180 },
+      // Rooftops & gutters
+      { x: 0, y: 740, w: 700, h: 180 },
+      { x: 700, y: 860, w: 240, h: 60 },
+      { x: 940, y: 740, w: 560, h: 180 },
+      { x: 1500, y: 860, w: 280, h: 60 },
+      { x: 1780, y: 740, w: 620, h: 180 },
 
-      { x: 420, y: 610, w: 170, h: 32 },
-      { x: 640, y: 520, w: 150, h: 30 },
-      { x: 200, y: 400, w: 260, h: 34 },
-      { x: 1360, y: 615, w: 210, h: 32 },
-      { x: 1660, y: 520, w: 220, h: 32 },
+      // Chimney-stack climb to the hidden charm (west)
+      { x: 460, y: 640, w: 100, h: 100 },
+      { x: 600, y: 540, w: 160, h: 30 },
+      { x: 360, y: 440, w: 140, h: 30 },
+      { x: 100, y: 340, w: 200, h: 30 },
+
+      // Roof ridge + upper skyline route (east)
+      { x: 1180, y: 630, w: 200, h: 110 },
+      { x: 1430, y: 520, w: 60, h: 50 },
+      { x: 1580, y: 430, w: 200, h: 32 },
     ],
     spikes: [
-      { x: 800, y: 802, w: 340, h: 28, dir: 'up', safeX: 730, safeY: 690 },
+      { x: 700, y: 832, w: 240, h: 28, dir: 'up', safeX: 650, safeY: 740 },
+      { x: 1500, y: 832, w: 280, h: 28, dir: 'up', safeX: 1440, safeY: 740 },
     ],
     benches: [
       { id: 'bench_rooftop', x: 310, y: 740, label: 'Тёплая лежанка под фонарём' },
     ],
     lanterns: [
       { x: 255, y: 740, color: '#ffcf7d', height: 110 },
-      { x: 1240, y: 740, color: '#9ed8ff', height: 95 },
+      { x: 1080, y: 740, color: '#9ed8ff', height: 95 },
       { x: 2150, y: 740, color: '#9ed8ff', height: 105 },
     ],
     props: [
-      { id: 'charm_soul_milk', type: 'charm', charmId: 'soul_milk', x: 330, y: 400 },
-      { id: 'r1_c1', type: 'crystal', x: 240, y: 400, shards: 15 },
-      { id: 'r1_c2', type: 'lamp_post', x: 690, y: 520, shards: 6 },
-      { id: 'r1_c3', type: 'crystal', x: 1750, y: 520, shards: 12 },
+      { id: 'charm_soul_milk', type: 'charm', charmId: 'soul_milk', x: 200, y: 340 },
+      { id: 'r1_c1', type: 'crystal', x: 420, y: 440, shards: 15 },
+      { id: 'r1_c2', type: 'lamp_post', x: 690, y: 540, shards: 6 },
+      { id: 'r1_c3', type: 'crystal', x: 1700, y: 430, shards: 12 },
     ],
     loreTablets: [
       {
-        x: 560,
+        x: 620,
         y: 740,
         title: 'Скрижаль Кошачьего Ордена',
-        text: 'Рывок доступен сразу (C / Shift / кнопка Рывка) — комбинируй Рывок + Прыжок для стремительного полёта! Удар ВНИЗ (Пого ↓) отталкивает от шипов и врагов.',
+        text: 'Рывок (C / Shift) доступен сразу: Рывок + Прыжок = дальний полёт. Удар ВНИЗ (Пого ↓) отталкивает от шипов и врагов. Дымоходы слева ведут к тайнику.',
       },
     ],
     enemies: [
-      { type: 'crawler', x: 1460, y: 708, patrolMin: 1240, patrolMax: 1700 },
-      { type: 'crawler', x: 950, y: 798, patrolMin: 820, patrolMax: 1110 },
-      { type: 'moth', x: 1920, y: 560 },
+      { type: 'crawler', x: 1040, y: 708, patrolMin: 960, patrolMax: 1170 },
+      { type: 'moth', x: 1640, y: 640 },
+      { type: 'crawler', x: 2000, y: 708, patrolMin: 1820, patrolMax: 2280 },
     ],
     transitions: [
-      {
-        x: 2350,
-        y: 540,
-        w: 50,
-        h: 200,
-        targetRoom: 'crossroads',
-        targetX: 110,
-        targetY: 690,
-      },
+      { x: 2350, y: 540, w: 50, h: 200, targetRoom: 'crossroads', targetX: 110, targetY: 690 },
     ],
   },
 
-  // 2. Whispering Crossroads (Central Hub with Gothic Rose Window)
+  // 2. Whispering Crossroads — two-tier hub. Upper plazas (bench + wall-claw shaft to the Spire),
+  //    lower galleries (descent to the Grotto, thorn parkour, a climb back up behind the locked shortcut),
+  //    and a wall-claw-only nook with a Mask Shard.
   crossroads: {
     id: 'crossroads',
     name: 'ШЕПЧУЩЕЕ ПЕРЕПУТЬЕ',
@@ -116,38 +120,53 @@ export const ROOM_DEFS = {
     platforms: [
       { x: 0, y: 0, w: 60, h: 540 },
       { x: 0, y: 740, w: 60, h: 580 },
-
       { x: 0, y: 0, w: 1180, h: 55 },
       { x: 1460, y: 0, w: 1340, h: 55 },
-
       { x: 2740, y: 0, w: 60, h: 540 },
       { x: 2740, y: 740, w: 60, h: 580 },
 
+      // Lower floor (hole to the Grotto at 640–900)
       { x: 0, y: 1240, w: 640, h: 80 },
       { x: 900, y: 1240, w: 1900, h: 80 },
 
-      { x: 0, y: 740, w: 560, h: 65 },
-      { x: 960, y: 740, w: 660, h: 65 },
+      // Upper plazas
+      { x: 0, y: 740, w: 600, h: 65 },
+      { x: 900, y: 740, w: 840, h: 65 },
       { x: 1960, y: 740, w: 840, h: 65 },
 
-      { x: 240, y: 1030, w: 320, h: 36 },
-      { x: 650, y: 920, w: 190, h: 32 },
-      { x: 1060, y: 1040, w: 380, h: 36 },
-      { x: 1620, y: 940, w: 260, h: 34 },
-      { x: 2040, y: 1080, w: 420, h: 36 },
+      // Wall-claw shaft up to the Rain Spire (walls hang from the ceiling)
+      { x: 1120, y: 55, w: 60, h: 545 },
+      { x: 1460, y: 55, w: 60, h: 545 },
 
-      { x: 1120, y: 55, w: 60, h: 470 },
-      { x: 1460, y: 55, w: 60, h: 470 },
-      { x: 1000, y: 560, w: 180, h: 32 },
+      // West climb between the tiers
+      { x: 700, y: 1120, w: 160, h: 30 },
+      { x: 940, y: 1000, w: 160, h: 30 },
+      { x: 700, y: 870, w: 140, h: 30 },
+
+      // Thorn-gallery stepping stones
+      { x: 1400, y: 1110, w: 80, h: 30 },
+      { x: 1560, y: 1080, w: 80, h: 30 },
+
+      // East climb back up through the gap behind the shortcut gate
+      { x: 2000, y: 1120, w: 140, h: 30 },
+      { x: 1750, y: 1000, w: 80, h: 30 },
+      { x: 1880, y: 880, w: 80, h: 30 },
+
+      // Secret nook high on the east wall (wall claw only)
+      { x: 2530, y: 900, w: 140, h: 30 },
+
+      // Hanging walls above the gates (no hopping over them)
+      { x: 1680, y: 55, w: 60, h: 470 },
+      { x: 2330, y: 55, w: 60, h: 490 },
     ],
     spikes: [
-      { x: 1620, y: 1212, w: 340, h: 28, dir: 'up', safeX: 1520, safeY: 1180 },
+      { x: 1320, y: 1212, w: 380, h: 28, dir: 'up', safeX: 1250, safeY: 1240 },
     ],
     shadowGates: [
       { id: 'gate_cathedral', x: 2340, y: 540, w: 34, h: 200 },
     ],
     shortcutGates: [
-      { id: 'shortcut_hub', x: 1460, y: 525, w: 44, h: 215, leverX: 1555, leverY: 740, openedFromRight: true },
+      { id: 'shortcut_hub', x: 1688, y: 525, w: 44, h: 215, leverX: 2010, leverY: 740, openedFromRight: true },
     ],
     benches: [
       { id: 'bench_crossroads', x: 1260, y: 740, label: 'Скамейка Перепутья' },
@@ -156,37 +175,46 @@ export const ROOM_DEFS = {
       { x: 1200, y: 740, color: '#ffcf7d', height: 115 },
       { x: 430, y: 740, color: '#9ed8ff', height: 95 },
       { x: 2120, y: 740, color: '#c98cff', height: 105 },
-      { x: 740, y: 1180, color: '#5ef2d6', height: 85 },
+      { x: 560, y: 1240, color: '#5ef2d6', height: 85 },
+      { x: 2300, y: 1240, color: '#9ed8ff', height: 85 },
     ],
     props: [
-      { id: 'r2_c1', type: 'crystal', x: 310, y: 1030, shards: 14 },
-      { id: 'r2_c2', type: 'crystal', x: 2290, y: 1080, shards: 18 },
-      { id: 'r2_c3', type: 'mask_shard', x: 2410, y: 1080, label: 'Древний Осколок Маски (+1 Жизнь!)' },
+      { id: 'r2_c1', type: 'crystal', x: 1020, y: 1000, shards: 14 },
+      { id: 'r2_c2', type: 'crystal', x: 2070, y: 1120, shards: 18 },
+      { id: 'r2_c3', type: 'mask_shard', x: 2600, y: 900, label: 'Древний Осколок Маски (+1 Жизнь!)' },
     ],
     loreTablets: [
       {
         x: 2190,
         y: 740,
         title: 'Печать Затмения',
-        text: 'Чёрный барьер Пустоты пропустит лишь того, кто обрёл Теневой Рывок в верхнем Святилище за Башней Дождя. А когти для подъёма покоятся в Грибных Гротах внизу.',
+        text: 'Чёрный барьер Пустоты пропустит лишь того, кто обрёл Теневой Рывок в Святилище за Башней Дождя. Шахта к Башне требует цепких когтей — их хранят Гроты внизу.',
+      },
+      {
+        x: 2500,
+        y: 1240,
+        title: 'Царапины на камне',
+        text: 'Держи направление К стене — прыжок вверх по ней. ОТ стены — дальний отскок. ↓ — быстрое скольжение. Высоко на этой стене что-то блестит...',
       },
     ],
     enemies: [
-      { type: 'crawler', x: 340, y: 708, patrolMin: 140, patrolMax: 510 },
-      { type: 'moth', x: 760, y: 640 },
-      { type: 'shield_guard', x: 2080, y: 695, patrolMin: 1990, patrolMax: 2280 },
-      { type: 'crawler', x: 1220, y: 1008, patrolMin: 1080, patrolMax: 1400 },
-      { type: 'moth', x: 1820, y: 880 },
+      { type: 'crawler', x: 340, y: 708, patrolMin: 120, patrolMax: 560 },
+      { type: 'moth', x: 760, y: 620 },
+      { type: 'shield_guard', x: 2200, y: 695, patrolMin: 2080, patrolMax: 2300 },
+      { type: 'crawler', x: 1100, y: 1208, patrolMin: 920, patrolMax: 1300 },
+      { type: 'moth', x: 1520, y: 960 },
+      { type: 'crawler', x: 2400, y: 1208, patrolMin: 2160, patrolMax: 2700 },
     ],
     transitions: [
       { x: 0, y: 540, w: 45, h: 200, targetRoom: 'rooftop', targetX: 2270, targetY: 690 },
-      { x: 640, y: 1275, w: 260, h: 45, targetRoom: 'fungal_grotto', targetX: 380, targetY: 110 },
-      { x: 1180, y: 0, w: 280, h: 45, targetRoom: 'rain_spire', targetX: 520, targetY: 1580 },
+      { x: 640, y: 1275, w: 260, h: 45, targetRoom: 'fungal_grotto', targetX: 300, targetY: 110 },
+      { x: 1180, y: 0, w: 280, h: 45, targetRoom: 'rain_spire', targetX: 840, targetY: 1640 },
       { x: 2755, y: 540, w: 45, h: 200, targetRoom: 'cathedral', targetX: 120, targetY: 690 },
     ],
   },
 
-  // 3. Bioluminescent Fungal Grotto
+  // 3. Bioluminescent Fungal Grotto — descend the terraces, cross a thorn pit on stalagmite
+  //    columns, bounce on mushrooms to a hidden ledge; the lower cave has a staircase back up.
   fungal_grotto: {
     id: 'fungal_grotto',
     name: 'СВЕТЯЩИЕСЯ ГРОТЫ',
@@ -204,49 +232,70 @@ export const ROOM_DEFS = {
       { x: 2540, y: 640, w: 60, h: 510 },
       { x: 0, y: 1060, w: 2600, h: 90 },
 
-      { x: 180, y: 340, w: 380, h: 44 },
-      { x: 60, y: 620, w: 320, h: 44 },
-      { x: 480, y: 820, w: 360, h: 44 },
-      { x: 960, y: 740, w: 280, h: 42 },
-      { x: 1580, y: 720, w: 340, h: 44 },
+      // Upper terraces from the ceiling hole
+      { x: 60, y: 250, w: 560, h: 40 },
+      { x: 720, y: 380, w: 200, h: 36 },
+      { x: 980, y: 520, w: 220, h: 40 },
+
+      // Stalagmite columns over the thorn pit
+      { x: 1320, y: 560, w: 80, h: 500 },
+      { x: 1560, y: 600, w: 100, h: 460 },
+      { x: 1820, y: 620, w: 80, h: 440 },
+
+      // East plateau to the Claw Shrine
       { x: 2080, y: 640, w: 520, h: 55 },
-      { x: 1120, y: 460, w: 360, h: 38 },
+
+      // Hidden mushroom-bounce ledge
+      { x: 1240, y: 340, w: 320, h: 36 },
+
+      // Crystal nook above the lower cave
+      { x: 120, y: 870, w: 140, h: 30 },
+
+      // Lower cave staircase back up to the terraces
+      { x: 700, y: 930, w: 160, h: 30 },
+      { x: 940, y: 800, w: 160, h: 30 },
+      { x: 700, y: 670, w: 180, h: 30 },
     ],
     spikes: [
-      { x: 840, y: 1032, w: 740, h: 28, dir: 'up', safeX: 760, safeY: 770 },
-      { x: 1920, y: 1032, w: 220, h: 28, dir: 'up', safeX: 1840, safeY: 670 },
+      { x: 1200, y: 1032, w: 120, h: 28, dir: 'up', safeX: 1110, safeY: 520 },
+      { x: 1400, y: 1032, w: 160, h: 28, dir: 'up', safeX: 1360, safeY: 560 },
+      { x: 1660, y: 1032, w: 160, h: 28, dir: 'up', safeX: 1610, safeY: 600 },
+      { x: 1900, y: 1032, w: 180, h: 28, dir: 'up', safeX: 1860, safeY: 620 },
     ],
     bouncyMushrooms: [
-      { x: 430, y: 820, r: 34 },
-      { x: 1360, y: 950, r: 38 },
-      { x: 1990, y: 880, r: 36 },
-      { x: 240, y: 620, r: 34 },
+      { x: 470, y: 250, r: 30 },  // launches you back up into the Crossroads
+      { x: 1150, y: 520, r: 30 }, // to the hidden charm ledge
+      { x: 850, y: 670, r: 30 },  // lower cave → terraces
+      { x: 330, y: 1060, r: 34 },        // up to the crystal nook in the lower cave
     ],
     benches: [],
     lanterns: [
-      { x: 340, y: 340, color: '#5ef2d6', height: 80 },
-      { x: 1080, y: 740, color: '#7ef7a4', height: 90 },
+      { x: 160, y: 250, color: '#5ef2d6', height: 80 },
+      { x: 1040, y: 520, color: '#7ef7a4', height: 90 },
       { x: 2220, y: 640, color: '#5ef2d6', height: 95 },
+      { x: 560, y: 1060, color: '#7ef7a4', height: 85 },
     ],
     props: [
-      { id: 'charm_purr', type: 'charm', charmId: 'purr_charm', x: 1360, y: 460 },
-      { id: 'r3_c1', type: 'crystal', x: 1220, y: 460, shards: 22 },
-      { id: 'r3_c2', type: 'crystal', x: 640, y: 1060, shards: 14 },
+      { id: 'charm_purr', type: 'charm', charmId: 'purr_charm', x: 1460, y: 340 },
+      { id: 'r3_c1', type: 'crystal', x: 1310, y: 340, shards: 22 },
+      { id: 'r3_c2', type: 'crystal', x: 190, y: 870, shards: 14 },
     ],
     loreTablets: [],
     enemies: [
-      { type: 'spore_spitter', x: 1080, y: 706 },
-      { type: 'moth', x: 1420, y: 620 },
-      { type: 'spore_spitter', x: 1760, y: 686 },
-      { type: 'shield_guard', x: 2260, y: 595, patrolMin: 2110, patrolMax: 2450 },
+      { type: 'spore_spitter', x: 800, y: 346 },
+      { type: 'moth', x: 1500, y: 470 },
+      { type: 'moth', x: 1740, y: 520 },
+      { type: 'shield_guard', x: 2300, y: 595, patrolMin: 2120, patrolMax: 2460 },
+      { type: 'crawler', x: 600, y: 1028, patrolMin: 420, patrolMax: 1150 },
     ],
     transitions: [
-      { x: 260, y: 0, w: 260, h: 45, targetRoom: 'crossroads', targetX: 760, targetY: 1180 },
-      { x: 2555, y: 420, w: 45, h: 220, targetRoom: 'claw_shrine', targetX: 115, targetY: 590 },
+      { x: 260, y: 0, w: 260, h: 45, targetRoom: 'crossroads', targetX: 780, targetY: 1120 },
+      { x: 2555, y: 420, w: 45, h: 220, targetRoom: 'claw_shrine', targetX: 115, targetY: 640 },
     ],
   },
 
-  // 4. Shrine of Mantis-Claws
+  // 4. Shrine of Mantis-Claws — drop into the altar hall; the only way back out (and up to the
+  //    bench) is to use the claws you just found.
   claw_shrine: {
     id: 'claw_shrine',
     name: 'АЛТАРЬ ЦЕПКИХ КОГТЕЙ',
@@ -259,15 +308,14 @@ export const ROOM_DEFS = {
     platforms: [
       { x: 0, y: 0, w: 1440, h: 55 },
       { x: 0, y: 0, w: 60, h: 420 },
-      { x: 0, y: 640, w: 60, h: 280 },
       { x: 1380, y: 0, w: 60, h: 920 },
       { x: 0, y: 840, w: 1440, h: 80 },
 
-      { x: 60, y: 640, w: 220, h: 40 },
-      { x: 330, y: 740, w: 210, h: 30 }, // Step between the entrance and altar
-      { x: 540, y: 760, w: 380, h: 80 },
-      { x: 980, y: 655, w: 60, h: 85 }, // Wall-jump pillar up to Emerald Bench
-      { x: 1080, y: 540, w: 300, h: 40 },
+      // Entrance bluff: its 200px face is the first wall to climb
+      { x: 0, y: 640, w: 280, h: 200 },
+      { x: 520, y: 760, w: 340, h: 80 },   // altar dais
+      { x: 900, y: 400, w: 60, h: 440 },   // tall pillar to scale
+      { x: 1080, y: 540, w: 300, h: 40 },  // bench ledge
     ],
     spikes: [],
     benches: [
@@ -277,31 +325,40 @@ export const ROOM_DEFS = {
       {
         id: 'wall_claw',
         ability: 'wallClaw',
-        x: 730,
+        x: 690,
         y: 760,
         title: 'ЦЕПКИЕ КОГТИ ТЕНИ',
-        desc: 'Прыгай на отвесные стены, чтобы скользить когтями и отталкиваться от них ввысь! Путь в Башню Дождя открыт.',
+        desc: 'Цепляйся за стены! Держи К стене и прыгай — карабкаешься вверх; ОТ стены — дальний отскок; ↓ — быстрое скольжение. Путь в Башню Дождя открыт.',
         color: '#64f5d8',
       },
     ],
     lanterns: [
-      { x: 620, y: 760, color: '#64f5d8', height: 105 },
-      { x: 840, y: 760, color: '#64f5d8', height: 105 },
+      { x: 580, y: 760, color: '#64f5d8', height: 105 },
+      { x: 800, y: 760, color: '#64f5d8', height: 105 },
       { x: 1160, y: 540, color: '#ffcf7d', height: 90 },
     ],
     props: [
       { id: 'r4_c1', type: 'crystal', x: 1310, y: 840, shards: 25 },
+      { id: 'r4_c2', type: 'crystal', x: 930, y: 400, shards: 16 },
     ],
-    loreTablets: [],
+    loreTablets: [
+      {
+        x: 400,
+        y: 840,
+        title: 'Завет Охотников',
+        text: 'Отсюда не выйти без когтей. Прижмись к утёсу и прыгай, держа направление к стене — так кошки взбираются на любые стены.',
+      },
+    ],
     enemies: [
-      { type: 'moth', x: 960, y: 420 },
+      { type: 'moth', x: 1100, y: 330 },
     ],
     transitions: [
-      { x: 0, y: 420, w: 45, h: 220, targetRoom: 'fungal_grotto', targetX: 2460, targetY: 590 },
+      { x: 0, y: 420, w: 45, h: 220, targetRoom: 'fungal_grotto', targetX: 2460, targetY: 640 },
     ],
   },
 
-  // 5. Spire of Rain & Thorns
+  // 5. Spire of Rain & Thorns — a vertical zig-zag: warm-up steps, a narrow chimney,
+  //    a thorn-bed crossing, a second chimney, and a free-standing pillar to scale before the exit.
   rain_spire: {
     id: 'rain_spire',
     name: 'БАШНЯ ВЕЧНОГО ДОЖДЯ',
@@ -317,49 +374,63 @@ export const ROOM_DEFS = {
       { x: 0, y: 0, w: 65, h: 1720 },
       { x: 1435, y: 0, w: 65, h: 180 },
       { x: 1435, y: 380, w: 65, h: 1340 },
-      { x: 0, y: 1640, w: 380, h: 80 },
-      { x: 660, y: 1640, w: 840, h: 80 },
+      { x: 0, y: 1640, w: 560, h: 80 },
+      { x: 760, y: 1640, w: 740, h: 80 },
 
-      { x: 200, y: 1460, w: 240, h: 36 },
-      { x: 760, y: 1380, w: 320, h: 38 },
-      { x: 1120, y: 1020, w: 60, h: 398 },
-      { x: 820, y: 1060, w: 200, h: 34 },
-      { x: 340, y: 820, w: 58, h: 380 },
-      { x: 460, y: 860, w: 280, h: 36 },
-      { x: 960, y: 680, w: 280, h: 36 },
-      { x: 260, y: 460, w: 280, h: 36 },
-      { x: 640, y: 260, w: 58, h: 280 },
-      { x: 980, y: 380, w: 460, h: 48 },
+      // Stage 1: warm-up steps over the thorn floor
+      { x: 1060, y: 1510, w: 160, h: 30 },
+      { x: 1300, y: 1390, w: 135, h: 30 },
+
+      // Stage 2: right chimney (right wall ↔ hanging pillar), exits left onto the ledge
+      { x: 1220, y: 900, w: 60, h: 440 },
+      { x: 960, y: 900, w: 260, h: 36 },
+
+      // Stage 3: thorn bed with floating stones
+      { x: 420, y: 1020, w: 520, h: 30 },
+      { x: 760, y: 860, w: 80, h: 26 },
+      { x: 560, y: 820, w: 80, h: 26 },
+      { x: 65, y: 800, w: 355, h: 36 },
+
+      // Stage 4: left chimney (left wall ↔ hanging pillar), exits right
+      { x: 240, y: 380, w: 60, h: 360 },
+      { x: 300, y: 380, w: 300, h: 36 },
+
+      // Stage 5: free-standing pillar to scale, then the exit landing
+      { x: 820, y: 200, w: 60, h: 260 },
+      { x: 1080, y: 380, w: 355, h: 40 },
     ],
     spikes: [
-      { x: 740, y: 1612, w: 640, h: 28, dir: 'up', safeX: 300, safeY: 1410 },
-      { x: 540, y: 610, w: 320, h: 28, dir: 'up', safeX: 540, safeY: 810 },
-      { x: 540, y: 638, w: 320, h: 22, dir: 'down', safeX: 540, safeY: 810 },
+      { x: 1000, y: 1612, w: 435, h: 28, dir: 'up', safeX: 880, safeY: 1640 },
+      { x: 440, y: 992, w: 480, h: 28, dir: 'up', safeX: 1000, safeY: 900 },
     ],
     bouncyMushrooms: [],
     benches: [],
     lanterns: [
-      { x: 280, y: 1460, color: '#9ed8ff', height: 90 },
-      { x: 580, y: 860, color: '#9ed8ff', height: 90 },
+      { x: 300, y: 1640, color: '#9ed8ff', height: 90 },
+      { x: 1100, y: 900, color: '#9ed8ff', height: 90 },
+      { x: 360, y: 800, color: '#9ed8ff', height: 80 },
       { x: 1160, y: 380, color: '#c98cff', height: 105 },
     ],
     props: [
-      { id: 'r5_c1', type: 'crystal', x: 320, y: 460, shards: 24 },
+      { id: 'r5_c1', type: 'crystal', x: 540, y: 380, shards: 24 },
+      { id: 'r5_c2', type: 'crystal', x: 200, y: 1640, shards: 10 },
     ],
     loreTablets: [],
     enemies: [
-      { type: 'moth', x: 640, y: 1220 },
-      { type: 'crawler', x: 580, y: 828, patrolMin: 480, patrolMax: 710 },
-      { type: 'moth', x: 820, y: 480 },
-      { type: 'shield_guard', x: 1180, y: 335, patrolMin: 1020, patrolMax: 1360 },
+      { type: 'moth', x: 700, y: 1300 },
+      { type: 'crawler', x: 1080, y: 868, patrolMin: 980, patrolMax: 1200 },
+      { type: 'moth', x: 680, y: 700 },
+      { type: 'moth', x: 1000, y: 260 },
+      { type: 'shield_guard', x: 1260, y: 335, patrolMin: 1120, patrolMax: 1400 },
     ],
     transitions: [
-      { x: 380, y: 1675, w: 280, h: 45, targetRoom: 'crossroads', targetX: 1310, targetY: 110 },
-      { x: 1455, y: 180, w: 45, h: 200, targetRoom: 'void_sanctum', targetX: 120, targetY: 530 },
+      { x: 560, y: 1675, w: 200, h: 45, targetRoom: 'crossroads', targetX: 1320, targetY: 110 },
+      { x: 1455, y: 180, w: 45, h: 200, targetRoom: 'void_sanctum', targetX: 120, targetY: 580 },
     ],
   },
 
-  // 6. Sanctum of the Void
+  // 6. Sanctum of the Void — cross the thorn moat to the relic; the cloak opens the sealed vault,
+  //    and a high alcove rewards climbing the vault wall.
   void_sanctum: {
     id: 'void_sanctum',
     name: 'СВЯТИЛИЩЕ ПУСТОТЫ',
@@ -377,15 +448,23 @@ export const ROOM_DEFS = {
       { x: 1900, y: 0, w: 60, h: 880 },
       { x: 0, y: 760, w: 1960, h: 120 },
 
-      { x: 60, y: 580, w: 340, h: 45 },
-      { x: 560, y: 660, w: 240, h: 36 },
-      { x: 920, y: 580, w: 420, h: 50 },
+      { x: 60, y: 580, w: 360, h: 45 },    // entry ledge with bench
+      { x: 540, y: 660, w: 80, h: 26 },    // moat stepping stones
+      { x: 740, y: 620, w: 80, h: 26 },
+      { x: 920, y: 580, w: 420, h: 50 },   // relic dais
+      { x: 1120, y: 300, w: 220, h: 30 },  // high alcove
+      { x: 1380, y: 670, w: 60, h: 24 },   // step back up from the floor
+
+      // Sealed vault
+      { x: 1460, y: 55, w: 40, h: 345 },
       { x: 1460, y: 580, w: 440, h: 50 },
-      { x: 1460, y: 55, w: 36, h: 345 },
+      { x: 1460, y: 630, w: 40, h: 130 },
     ],
-    spikes: [],
+    spikes: [
+      { x: 440, y: 732, w: 460, h: 28, dir: 'up', safeX: 380, safeY: 580 },
+    ],
     shadowGates: [
-      { id: 'gate_sanctum_test', x: 1460, y: 400, w: 36, h: 180 },
+      { id: 'gate_sanctum_test', x: 1460, y: 400, w: 40, h: 180 },
     ],
     benches: [
       { id: 'bench_sanctum', x: 240, y: 580, label: 'Обсидиановая лежанка Пустоты' },
@@ -410,13 +489,15 @@ export const ROOM_DEFS = {
       { id: 'charm_sharp_shadow', type: 'charm', charmId: 'sharp_shadow', x: 1810, y: 580 },
       { id: 'r6_shard', type: 'mask_shard', x: 1700, y: 580, label: 'Теневой Осколок Маски (+1 Жизнь!)' },
       { id: 'r6_c1', type: 'crystal', x: 1580, y: 580, shards: 30 },
+      { id: 'r6_c2', type: 'crystal', x: 1200, y: 300, shards: 20 },
     ],
     loreTablets: [],
     enemies: [
-      { type: 'shield_guard', x: 680, y: 715, patrolMin: 480, patrolMax: 900 },
+      { type: 'shield_guard', x: 1200, y: 715, patrolMin: 960, patrolMax: 1420 },
+      { type: 'moth', x: 680, y: 480 },
     ],
     transitions: [
-      { x: 0, y: 380, w: 45, h: 200, targetRoom: 'rain_spire', targetX: 1350, targetY: 330 },
+      { x: 0, y: 380, w: 45, h: 200, targetRoom: 'rain_spire', targetX: 1350, targetY: 380 },
     ],
   },
 

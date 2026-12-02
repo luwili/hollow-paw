@@ -37,6 +37,9 @@ export class VoidCatPlayer {
     this.coyoteTimer = 0;
     this.wallSlideDir = 0;
     this.wallJumpLockTimer = 0;
+    this.wallCoyoteTimer = 0; // grace window to wall-jump right after leaving a wall
+    this.lastWallDir = 0;
+    this.wallStickTimer = 0;  // brief "sticky" cling so pressing away doesn't instantly drop you
 
     // Dash & Dash-Jump momentum state
     this.dashTimer = 0;
@@ -152,6 +155,8 @@ export class VoidCatPlayer {
     const hasShade = this.abilities.shadowDash;
 
     this.dashDir = moveDir !== 0 ? moveDir : this.facing;
+    // Dashing while clinging to a wall always launches AWAY from it
+    if (this.wallSlideDir !== 0 && !this.onGround) this.dashDir = -this.wallSlideDir;
     this.facing = this.dashDir;
     const dashSpeed = sharp ? 930 : hasShade ? 865 : 835;
     this.vx = this.dashDir * dashSpeed;
@@ -209,6 +214,7 @@ export class VoidCatPlayer {
     if (this.wallJumpLockTimer > 0) this.wallJumpLockTimer = Math.max(0, this.wallJumpLockTimer - dt);
     if (this.dashJumpGraceTimer > 0) this.dashJumpGraceTimer = Math.max(0, this.dashJumpGraceTimer - dt);
     if (this.dashMomentumTimer > 0) this.dashMomentumTimer = Math.max(0, this.dashMomentumTimer - dt);
+    if (this.wallCoyoteTimer > 0) this.wallCoyoteTimer = Math.max(0, this.wallCoyoteTimer - dt);
 
     // Resting curled up on a warm bench
     if (this.restingOnBench) {
@@ -285,7 +291,7 @@ export class VoidCatPlayer {
         this.onGround = false;
         this.coyoteTimer = 0;
         this.vx = this.dashDir * 510;
-        this.vy = -685;
+        this.vy = -715;
         this.dashMomentumTimer = 0.26;
         this.squashX = 1.25;
         this.squashY = 1.22;
@@ -340,6 +346,13 @@ export class VoidCatPlayer {
       this.vx = this.recoilVx;
     } else if (this.isFocusing) {
       this.vx *= Math.exp(-22 * dt);
+    } else if (
+      this.wallSlideDir !== 0 && !this.onGround && moveDir === -this.wallSlideDir && this.wallStickTimer > 0
+    ) {
+      // Sticky cling: pressing away from the wall gives a short window to input a wall jump
+      this.wallStickTimer -= dt;
+      this.vx = this.wallSlideDir * 30;
+      this.facing = -this.wallSlideDir;
     } else if (this.wallJumpLockTimer <= 0) {
       if (moveDir !== 0) {
         const isReversing = this.vx !== 0 && Math.sign(this.vx) !== moveDir;
@@ -370,13 +383,26 @@ export class VoidCatPlayer {
     }
 
     // Gravity with Apex Hang-Time (floats slightly at peak of jump for surgical mid-air Pogo & platforming!)
-    const nearApex = !this.onGround && Math.abs(this.vy) < 125;
+    const nearApex = !this.onGround && Math.abs(this.vy) < 140;
     const gravity = nearApex ? 1080 : this.vy < 0 ? 1860 : 2220;
     this.vy += gravity * dt;
     if (this.vy > 960) this.vy = 960;
 
+    if (this.wallSlideDir !== 0 && !this.onGround) {
+      this.lastWallDir = this.wallSlideDir;
+      this.wallCoyoteTimer = 0.13;
+      this.canAirDash = true; // touching a wall refreshes the air dash
+    } else if (this.onGround) {
+      this.wallStickTimer = 0.16;
+    }
+    if (this.wallSlideDir === 0) this.wallStickTimer = 0.16;
+
     if (this.wallSlideDir !== 0 && !this.onGround && this.vy > 0) {
-      if (this.vy > 145) this.vy = 145;
+      // Grip control: hold toward wall = slow grip, hold down = fast slide
+      const gripping = moveDir === this.wallSlideDir;
+      const fastDrop = input.axisY > 0.5;
+      const maxSlide = fastDrop ? 520 : gripping ? 85 : 150;
+      if (this.vy > maxSlide) this.vy = fastDrop ? Math.min(this.vy, maxSlide) : Math.max(maxSlide, this.vy - 2600 * dt);
       if (Math.random() < 0.35) {
         vfx.spawnBurst(this.x + this.wallSlideDir * 14, this.y - 24, {
           count: 1,
@@ -397,7 +423,7 @@ export class VoidCatPlayer {
       if (this.coyoteTimer > 0) {
         this._stopFocus(audio, false);
         const isDashJump = this.dashJumpGraceTimer > 0;
-        this.vy = -690;
+        this.vy = -735;
         if (isDashJump) {
           this.vx = this.facing * 495;
           this.dashMomentumTimer = 0.25;
@@ -421,13 +447,18 @@ export class VoidCatPlayer {
           lifeMin: 0.18,
           lifeMax: 0.34,
         });
-      } else if (this.abilities.wallClaw && this.wallSlideDir !== 0) {
+      } else if (this.abilities.wallClaw && (this.wallSlideDir !== 0 || this.wallCoyoteTimer > 0)) {
         this._stopFocus(audio, false);
-        const kickDir = -this.wallSlideDir;
+        const wallDir = this.wallSlideDir !== 0 ? this.wallSlideDir : this.lastWallDir;
+        const kickDir = -wallDir;
+        // Holding toward the wall = steep "climb" kick (scale a single wall);
+        // neutral/away = long horizontal leap.
+        const climbing = moveDir === wallDir;
         this.facing = kickDir;
-        this.vx = kickDir * 410;
-        this.vy = -655;
-        this.wallJumpLockTimer = 0.11;
+        this.vx = kickDir * (climbing ? 290 : 430);
+        this.vy = climbing ? -740 : -690;
+        this.wallJumpLockTimer = climbing ? 0.085 : 0.13;
+        this.wallCoyoteTimer = 0;
         this.wallSlideDir = 0;
         this.canAirDash = true;
         this.squashX = 0.75;
@@ -450,7 +481,8 @@ export class VoidCatPlayer {
       }
     }
 
-    if (!input.jumpHeld && this.vy < -220) {
+    if (this.noJumpCutTimer > 0) this.noJumpCutTimer -= dt;
+    if (!input.jumpHeld && this.vy < -220 && !(this.noJumpCutTimer > 0)) {
       this.vy *= 0.52;
     }
 
@@ -1061,6 +1093,18 @@ export class VoidCatPlayer {
     let rect = this.bodyRect;
     for (const s of solids) {
       if (this._rectsOverlap(rect, s)) {
+        // Ledge assist: if only the feet clip a ledge top, pop up onto it instead of stopping
+        const footClip = this.y - s.y;
+        const ledgeLimit = this.onGround ? 10 : 20;
+        if (footClip > 0 && footClip <= ledgeLimit && this.vy >= -260 && this.vx !== 0) {
+          const lifted = { x: rect.x, y: s.y - this.h, w: rect.w, h: this.h };
+          if (!solids.some((o) => o !== s && this._rectsOverlap(lifted, o))) {
+            this.y = s.y;
+            if (this.vy > 0) this.vy = 0;
+            rect = this.bodyRect;
+            continue;
+          }
+        }
         if (this.vx > 0) {
           this.x = s.x - this.w / 2;
           if (this.abilities.wallClaw && !this.onGround && s.h > 60) this.wallSlideDir = 1;
@@ -1094,6 +1138,18 @@ export class VoidCatPlayer {
           this.vy = 0;
           this.onGround = true;
         } else if (this.vy < 0) {
+          // Corner correction: barely clipping a ceiling edge nudges you around it
+          const overlapL = rect.x + rect.w - s.x;
+          const overlapR = s.x + s.w - rect.x;
+          const nudge = overlapL < overlapR ? -overlapL : overlapR;
+          if (Math.abs(nudge) <= 12) {
+            const shifted = { x: rect.x + nudge, y: rect.y, w: rect.w, h: rect.h };
+            if (!solids.some((o) => this._rectsOverlap(shifted, o))) {
+              this.x += nudge;
+              rect = this.bodyRect;
+              continue;
+            }
+          }
           this.y = s.y + s.h + this.h;
           this.vy = 0;
         }
@@ -1123,7 +1179,8 @@ export class VoidCatPlayer {
         const dx = Math.abs(this.x - m.x);
         if (dx < m.r + 10 && this.vy > 0 && this.y >= m.y - m.r && this.y <= m.y + 12) {
           this.isDiving = false;
-          this.vy = -785;
+          this.vy = -850;
+          this.noJumpCutTimer = 0.32; // mushroom launches are full-height even if Jump isn't held
           this.canAirDash = true;
           m.squish = 0.35;
           this.squashX = 0.78;
