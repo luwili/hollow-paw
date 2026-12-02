@@ -264,9 +264,9 @@ export const ROOM_DEFS = {
       { x: 0, y: 840, w: 1440, h: 80 },
 
       { x: 60, y: 640, w: 220, h: 40 },
-      { x: 360, y: 440, w: 50, h: 260 }, // Hanging wall-jump pillar (80px gap from ledge, 140px clearance below!)
+      { x: 330, y: 740, w: 210, h: 30 }, // Step between the entrance and altar
       { x: 540, y: 760, w: 380, h: 80 },
-      { x: 980, y: 560, w: 46, h: 180 }, // Wall-jump pillar up to Emerald Bench
+      { x: 980, y: 655, w: 60, h: 85 }, // Wall-jump pillar up to Emerald Bench
       { x: 1080, y: 540, w: 300, h: 40 },
     ],
     spikes: [],
